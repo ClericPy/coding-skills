@@ -506,6 +506,10 @@ def check_roles_template(repo_root: Path) -> list[Problem]:
         expected = builder.render()
     except FileNotFoundError as exc:
         return [Problem(ERROR, f"{ROLES_TEMPLATE_NAME} 的角色源文件缺失：{exc}")]
+    except ValueError as exc:
+        # 摘要空、description 超长这类内容错误由生成器抛 ValueError；不捕获会变成
+        # traceback，把「哪份 core 写坏了」埋在调用栈里，门禁输出也读不出结论。
+        return [Problem(ERROR, f"{ROLES_TEMPLATE_NAME} 无法生成：{exc}")]
     if target.read_text(encoding="utf-8") != expected:
         return [
             Problem(

@@ -700,6 +700,63 @@ class AxisFinalizeTest(unittest.TestCase):
         self.assertTrue({"B", "UP", "DTZ"} <= selected)
 
 
+ROLES_BUILDER = REPO_ROOT / "skills" / "role-factory" / "scripts" / "build_roles.py"
+
+
+def load_roles_builder():
+    """按路径加载 role-factory 的生成器，供摘要拼装的进程内断言。"""
+    spec = importlib.util.spec_from_file_location(
+        "role_factory_build_roles", ROLES_BUILDER
+    )
+    if spec is None or spec.loader is None:
+        raise RuntimeError(f"无法加载 {ROLES_BUILDER}")
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = module
+    spec.loader.exec_module(module)
+    return module
+
+
+@unittest.skipIf(not ROLES_BUILDER.is_file(), "缺少 role-factory 的 build_roles.py")
+class RolesBuilderTest(CliTestCase):
+    """description 摘要拼装：标题跳过、前缀剥离、超限报错。"""
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.builder = load_roles_builder()
+
+    def write_core(self, name: str, text: str) -> Path:
+        """在临时目录写一份 core，返回路径。"""
+        path = self.tmp / name
+        path.write_text(text, encoding="utf-8")
+        return path
+
+    def test_summary_skips_markdown_heading(self) -> None:
+        """首行是 `## 标题` 时要跳到下一行正文，不能把标题当摘要。"""
+        path = self.write_core(
+            "总管.md",
+            "## 总管（Router/Admin）\n\n职责：接单、分派、核证据。\n\n硬边界\n1. 不写代码。\n",
+        )
+        self.assertEqual(self.builder.summary_of(path), "接单、分派、核证据。")
+        self.assertIn(self.builder.POINTER, self.builder.description_of(path))
+
+    def test_summary_strips_quote_and_duty_prefix(self) -> None:
+        """引用块前缀 `>` 与「职责：」都要剥掉，否则摘要会带符号或标签。"""
+        quoted = self.write_core(
+            "助理.md", "## 助理 ·默认\n> 不算职能角色，但默认建。\n"
+        )
+        duty = self.write_core("QA.md", "## QA\n\n职责：独立审查，只审不改。\n")
+        cases = ((quoted, "不算职能角色，但默认建。"), (duty, "独立审查，只审不改。"))
+        for path, expected in cases:
+            with self.subTest(core=path.name):
+                self.assertEqual(self.builder.summary_of(path), expected)
+
+    def test_description_over_limit_raises(self) -> None:
+        """摘要 + 指针 + 附加行超过 2000 字时必须报 ValueError，不能静默写出超长 description。"""
+        path = self.write_core("超长.md", "## 超长\n\n职责：" + "字" * 2100 + "\n")
+        with self.assertRaises(ValueError):
+            self.builder.check_role_size(path)
+
+
 @unittest.skipIf(not GIT, "需要 git 才能构造临时仓库")
 class ValidateCliTest(CliTestCase):
     """仓内自检脚本的回归。"""
