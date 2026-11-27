@@ -4,7 +4,7 @@
 
 - **backend**：默认 generic（`backends/default.md`）；用户明确说 Openbot 才读 `backends/openbot.md`；DSH legacy 读 `backends/dsh.md`。工具名、字段限制、调用顺序都在 backend 文件，本文件只写通用动作。
 - **name（严格，大小写敏感）**：`<project>-<Role>`。`project` 用小写 kebab（`[a-z0-9]+(?:-[a-z0-9]+)*`）；`Role` 默认用六名之一，按原样大小写：`总管` / `专家` / `DevOps` / `QA` / `助理` / `BotBuilder`；新增角色先由用户拍板定名，再按同一格式加入 `scripts/build_roles.py` 的 `ROLE_ORDER` 与 README 技能表。例：`coding-skills-QA`、`coding-skills-BotBuilder`。不匹配就报错并给合规候选，不自动改名；用户坚持自定义名时需显式确认并记录。
-- **title**：显示名，`<Role> · <project>`；**section**：分组名，取值只有三种——`通用`（总管 / 助理 / BotBuilder）、`<project>`（该项目开发团队）、`待下线`（退休身）。`section` 与 `title` 同源，不再另起修饰名。
+- **title**：显示名，`<Role> · <project>`，通用角色写 `<Role> · 通用`（如「总管 · 通用」）；**section**：分组名，取值只有三种——`通用`（总管 / 助理 / BotBuilder）、`<project>`（该项目开发团队）、`待下线`（退休身）。`title` 的后半段与 `section` 取同一个词，不另起修饰名。
 - **频道**：建团队流程**不建**（硬禁止）；仅用户点名「要群 / 频道」时建，建前说明成本并等确认。理由与流程见 §13。
 - **退休名**：`retired-<project>-<Role>`；旧身先改成这个，再挪「待下线」。
 - **description**：职责摘要 + `完整规则见工作区 AGENTS.md` 指针 + 「临时目录」附加行，≤2000 字（本技能通用上限）；摘要取 core 首个正文行，不另写；backend 有更小限制时以 backend 为准。
@@ -86,7 +86,7 @@
 
 ```text
 角色：<Role>
-identity: name / title / description(core + 附加行, ≤2000) / initialMessage / avatar / section
+identity: name / title / description(摘要 + 指针 + 附加行, ≤2000) / initialMessage / avatar / section
 instructions: description + optional extended/<Role>.md + source -> AGENTS.md / CLAUDE.md / instructions
 source: role-factory v<版本> · roles/<Role>.md
 intelligence: provider / model / effort / backupModels / account
@@ -109,7 +109,7 @@ preconditions: tools / credentials / grouping / model-effort / degradation
 | --- | --- |
 | `name` | 严格 `<project>-<Role>`，大小写敏感；见 §0 |
 | `title` | 显示名，`<Role> · <project>` |
-| `description` | core + 附加行（≤2000 字），默认单块；不含来源行 |
+| `description` | 职责摘要（core 首个正文行）+ `完整规则见工作区 AGENTS.md` 指针 + 附加行（≤2000 字），默认单块；不含来源行 |
 | `initialMessage` | 仅 backend 要求时填；默认 backend 没有该字段就写「不适用」 |
 | `instructions` | description + 可选 `extended/<Role>.md` + 来源行（来源行最后）；长指令落点按 backend |
 | `section` | 通用角色（总管 / 助理 / BotBuilder）写 `通用`，项目开发团队写 `<project>`，退休身写 `待下线`；按 backend 的分组工具绑定 |
@@ -133,7 +133,7 @@ preconditions: tools / credentials / grouping / model-effort / degradation
 
 - 调用方有建 / 改权限时，建议按 backend 读回 name / title / section / model / access / description，并确认 description 含临时目录附加行、instructions 末尾有来源行；backend 要求 `initialMessage` 时，建时确认非空（能否回读见 backend）。
 - **核对不上如实报一句即可**，不算失败、不阻塞交付。
-- **能脚本判的不写进指令**：`TEMPLATE-roles.md` 与角色源一致由 `scripts/validate.py` 覆盖；core + 附加行 ≤2000 字由 `scripts/build_roles.py` 检查。指令只写脚本判不了的部分（谁、何时、怎么取舍）。
+- **能脚本判的不写进指令**：`TEMPLATE-roles.md` 与角色源一致由 `scripts/validate.py` 覆盖；摘要 + 指针 + 附加行 ≤2000 字由 `scripts/build_roles.py` 检查。指令只写脚本判不了的部分（谁、何时、怎么取舍）。
 - 没有权限或不需要核对 → 跳过，交付里写「未核对（产出模式）」。
 
 ## 12 阶段与允许的转移
@@ -157,7 +157,7 @@ preconditions: tools / credentials / grouping / model-effort / degradation
 
 用户说「给这个项目搭个开发团队」「建一套角色」时，按本节建全，不要退回最小团队口径。
 
-1. **默认集合**：总管 + 助理 + BotBuilder（通用角色）；用户指明某个工作目录 / 项目要开发团队时，追加 专家 + DevOps + QA（该项目开发团队）。没有再「可选」的摇销：少建的那半边没有落点，用户还得回来补。
+1. **默认集合**：总管 + 助理 + BotBuilder（通用角色）；用户指明某个工作目录 / 项目要开发团队时，追加 专家 + DevOps + QA（该项目开发团队）。不再有「可选」的余地：少建的那半边没有落点，用户还得回来补。
 2. **建序（自举）**：先建 BotBuilder，其余角色由 BB 按 §1–§3 与 backend 分步建；调用方只建 BB 并盯交付。
 3. **退化路径写死**：调用方无建权限 ⇒ 自己按清单把全部角色建完，交付里注明「未自举」；BB 建失败或用户未启用 BB ⇒ 停在「总管 + 缺口报告」（已建哪些、缺哪些、原因），不静默降级成最小团队。
 4. **分组**：总管 / 助理 / BotBuilder 落「通用」，项目开发团队落 `<project>`；分组名与 `title` 同源、随对话语言翻译（白名单见 §0）。

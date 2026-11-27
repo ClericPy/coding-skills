@@ -6,7 +6,7 @@
 
 | 层 | 字段 | 说明 |
 | --- | --- | --- |
-| 身份 | name / title / description / initialMessage / avatar / section | `name` 严格见 flow.md §0；`description` = core + 附加行；`initialMessage` 仅 backend 要求时填；长度限制看 backend |
+| 身份 | name / title / description / initialMessage / avatar / section | `name` 严格见 flow.md §0；`description` = 摘要 + 指针 + 附加行（摘要取 core 首个正文行，指针指向工作区 `AGENTS.md`）；`initialMessage` 仅 backend 要求时填；长度限制看 backend |
 | 指令 | instructions | `description` + 可选 `extended/<Role>.md` + 来源行（来源行最后）；长指令落点看 backend |
 | — | 字段三态 | 每项按下方「字段完整性检查表」判必填 / 有条件 / 不填 |
 | 智力 | provider / model / effort / backupModels / account | 取值、可设置时机、自动回退看 backend |
@@ -23,7 +23,7 @@
 
 ```text
 角色：<Role>
-identity: name / title / description(core + 附加行, ≤2000) / initialMessage / avatar / section
+identity: name / title / description(摘要 + 指针 + 附加行, ≤2000) / initialMessage / avatar / section
 instructions: description + optional extended/<Role>.md + source -> AGENTS.md / CLAUDE.md / instructions
 source: role-factory v<版本> · roles/<Role>.md
 intelligence: provider / model / effort / backupModels / account

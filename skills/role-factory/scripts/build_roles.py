@@ -44,11 +44,6 @@ def utf16_length(text: str) -> int:
     return len(text.encode("utf-16-le")) // 2
 
 
-def role_length(path: Path) -> int:
-    """core 文件本身的字数（不含附加行）。"""
-    return utf16_length(path.read_text(encoding="utf-8"))
-
-
 def appended_line() -> str:
     """从 flow.md §10 的 fenced block 读取附加行，保持单一真源。"""
     text = FLOW_PATH.read_text(encoding="utf-8")

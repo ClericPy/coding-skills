@@ -10,7 +10,7 @@
 
 ## 默认值
 
-- `name` / `title` / `description` 的长度限制以平台为准；没有限制时按 `../flow.md` §0 的 core + 附加行 ≤2000。
+- `name` / `title` / `description` 的长度限制以平台为准；没有限制时按 `../flow.md` §0 的摘要 + 指针 + 附加行 ≤2000。
 - `access` / `permissions` 没有对应概念时写「不适用」，不要硬套 workspace / full。
 - 记忆、频道、Routine、MCP 不支持时写「不适用」，不要假装有。
 - `initialMessage` 只有平台要求时填；默认 backend 没有这个字段就写「不适用」。
