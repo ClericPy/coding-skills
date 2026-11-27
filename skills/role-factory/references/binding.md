@@ -8,6 +8,7 @@
 | --- | --- | --- |
 | 身份 | name / title / description / initialMessage / avatar / section | `name` 严格见 flow.md §0；`description` = core + 附加行；`initialMessage` 仅 backend 要求时填；长度限制看 backend |
 | 指令 | instructions | `description` + 可选 `extended/<Role>.md` + 来源行（来源行最后）；长指令落点看 backend |
+| — | 字段三态 | 每项按下方「字段完整性检查表」判必填 / 有条件 / 不填 |
 | 智力 | provider / model / effort / backupModels / account | 取值、可设置时机、自动回退看 backend |
 | 边界 | access / permission / computerUse / notifications | 取值、默认值、谁能放宽看 backend |
 | 能力包 | skills(revision) / MCP / browser profile | 安装、开关、作用域看 backend |
@@ -38,6 +39,30 @@ preconditions: tools / credentials / grouping / model-effort / degradation
 - **允许 / 禁止** 直接用角色硬边界填，不另写一套。
 - **不适用** 写原因；空白视为没交付。
 - **平台字段** 的具体取值与工具名见 `backends/<backend>.md`；未核对项不猜。
+
+## 字段完整性检查表（三态）
+
+逐个字段判「必填 / 有条件 / 不填」；核对不上写「未核对＋卡在哪」，不写「看起来对」。
+
+| 层 | 字段 | 三态 | 判据 |
+| --- | --- | --- | --- |
+| 身份 | name | 必填 | 严格 `<project>-<Role>`；不合规报错并给候选，不自动改名 |
+| 身份 | title | 必填 | `<Role> · <project>` |
+| 身份 | description | 必填 | 摘要 + `完整规则见工作区 AGENTS.md` + 附加行，≤2000 |
+| 身份 | initialMessage | 有条件 | backend 必填时才有（Openbot 必填）；不回读，建时确认非空 |
+| 身份 | avatar | 不填 | 有 `avatarSeed` 亦可，不因头像阻塞交付 |
+| 身份 | section | 必填 | 通用角色落「通用」，项目团队落 `<project>`，退休身落「待下线」 |
+| 指令 | instructions | 必填 | description + 可选 extended + 来源行（末行） |
+| 智力 | provider / model | 必填 | 给建议值并说明理由 |
+| 智力 | effort | 有条件 | backend 支持才填，建议值要写理由 |
+| 智力 | backupModels / account | 有条件 | 需要回退才填；默认值写进清单 |
+| 边界 | access / permissions | 必填 | 只有用户能放宽 |
+| 边界 | computerUse / notifications | 必填 | 看角色是否需要 GUI / 通知 |
+| 能力包 | skills / MCP / browser profile | 有条件 | 角色要用才装；作用域与 revision 看 backend |
+| 记忆 | memory / tables / vault / api keys | 必填（口径） | 每条写口径；`read_agent` 不含就写「未核对」 |
+| 触发 | routines | 不填 | 默认无；要定时 / webhook 才建 |
+| 协作 | channel / lead | 有条件 | 建团队不建频道；不建就写「不适用＋原因」，流转走 用户 ↔ 总管 ↔ 单角色 |
+| 交付 | artifacts / tools / self-check | 不填 | 写「不适用＋原因」，不硬凑 |
 
 ## 前置条件契约
 

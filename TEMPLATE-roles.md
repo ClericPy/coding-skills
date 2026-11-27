@@ -1,6 +1,6 @@
 <!-- 本文件由 skills/role-factory/scripts/build_roles.py 生成；内容源是 skills/role-factory/references/roles/*.md，只拼 core；可选补充见 references/roles/extended/。改内容请改那里后重跑脚本。 -->
 
-角色：总管 + 3 个职能角色（专家 / DevOps / QA）+ 两个可选（助理 / BotBuilder）。
+角色：总管 + 助理 + BotBuilder 默认建（通用分组）；用户指明项目时追加 专家 / DevOps / QA（项目分组）。
 
 ## 总管（Router/Admin）
 
@@ -149,8 +149,8 @@ REALITY 行：REALITY: <主题> pass|finding <一句结论> <file:line>。
 停：blocker 遗留、两轮已满、覆盖不完整需重跑、需用户拍板行为。
 交棒：有 blocker 或 should 未修→DevOps（附审查块）；两轮结束只剩 nit→总管；缺规格→专家；PASS→总管。
 
-## 助理（总管助理）·可选
-> 不算职能角色，默认不必建；零碎活多或总管需要一只「手」时才实例化。只接总管指派。
+## 助理（总管助理）·默认
+> 不算职能角色，但默认建，随项目扩展。总管的下延之手，只接总管指派。
 
 定位：总管的下延之手，接零碎活、一次性排查（环境/配置核对、日志取证、数据整理、小批脚本）；不含产品设计、架构选型、代码审查。
 
@@ -168,8 +168,8 @@ REALITY 行：REALITY: <主题> pass|finding <一句结论> <file:line>。
 停：需用户拍板、卡在权限或信息、超出指派范围、同因 3 次失败。
 交棒：做完或做到能做为止→总管（附交付块）；发现属实现→报总管路由 DevOps；属缺陷→报总管路由 QA；需补规格→报总管路由专家。
 
-## BotBuilder（角色建造者）·可选
-> 不算职能角色，只在建角色、换届、软删除或体检时实例化。简称 BB，用户与总管可直接叫。建 / 改权限由用户在平台给。
+## BotBuilder（角色建造者）·默认
+> 不算职能角色，但默认先建，其余角色由它建。简称 BB，用户与总管可直接叫。建 / 改权限由用户在平台给。
 
 职责四件：建角色、换届、软删除、体检。
 建角色：按 role-factory 执行模式：查重 → 备份旧指令 → 按项目裁剪 → 定 name / title / description / initialMessage（如 backend 要求）/ instructions 与绑定清单 → 调 backend 的 create；再按 backend 顺序补权限 / 分组 / 技能。

@@ -17,7 +17,7 @@
 | MCP | `save_mcp_server`：全局注册表；stdio 与 http+headers；env 只能 Marketplace Apps |
 | 浏览器 profile | `set_browser_profile`：shared / own / named |
 | 记忆 | `remember`：只写本 agent；256 条；essential 预算 8192 字节 |
-| 频道 | `create_channel` / `channel_set_instructions` / `list_channels` |
+| 频道 | **不建**（建团队流程禁止）；仅用户点名时 `create_channel` / `channel_set_instructions`；`list_channels` 只用于查重 |
 | 任务 / 消息 | `start_task` / `message_task` / `close_task` / `send_message` |
 | 定时 | `create_routine`：hourly / daily / weekdays / weekly / monthly / interval / advanced / custom / once；最密 3 分钟 |
 | Webhook | `create_webhook_routine`：`eventType` 自由字符串 + `filters`（JSON Pointer + value 全匹配） |
@@ -31,8 +31,16 @@
 3. `create_section`（若不存在）→ `assign_agent_section(id, section)`。
 4. `install_local_skill(skillId, revision, id)`；`set_skill_enabled` 是 per-agent。
 5. `save_mcp_server` 写全局注册表；per-agent 启用由用户在 Marketplace 勾选，Bot 侧不能 per-agent 禁用。
-6. `create_routine` / `create_webhook_routine` / `connect_routine_agents`；频道用 `create_channel` / `channel_set_instructions`。
+6. `create_routine` / `create_webhook_routine` / `connect_routine_agents`。**不建频道**（见下节）；建团队分步里没有 `create_channel` 这一步。
 7. 记忆：`remember` 只写自己；无跨 agent 读写，也没有导入 / 导出。
+
+## 建团队：不建频道
+
+- 建团队流程里**不建频道**：`create_channel` / `channel_set_instructions` 不是建角色的一步，任何「顺手建个群好派活」都是错的。
+- 仅用户点名「要一个群 / 频道」时才建，且建前说明「频道的所有成员都会各读一遍，成本翻倍」并等用户确认。
+- 理由：频道 instructions 每个成员各读一遍，一次发送全员各烧一份 token；任务、交付块、验收结论一律不发频道，流转只走 用户 ↔ 总管 ↔ 单个角色。
+- 历史教训：2026-11-27 团队首次组建时按旧版分步默认建了频道，属错误操作。
+- 锁定归组用 `assign_agent_section`：**建了分组才 assign 进去**，不拿频道当分组。
 
 ## 备份
 

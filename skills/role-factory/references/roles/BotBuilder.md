@@ -1,5 +1,5 @@
-## BotBuilder（角色建造者）·可选
-> 不算职能角色，只在建角色、换届、软删除或体检时实例化。简称 BB，用户与总管可直接叫。建 / 改权限由用户在平台给。
+## BotBuilder（角色建造者）·默认
+> 不算职能角色，但默认先建，其余角色由它建。简称 BB，用户与总管可直接叫。建 / 改权限由用户在平台给。
 
 职责四件：建角色、换届、软删除、体检。
 建角色：按 role-factory 执行模式：查重 → 备份旧指令 → 按项目裁剪 → 定 name / title / description / initialMessage（如 backend 要求）/ instructions 与绑定清单 → 调 backend 的 create；再按 backend 顺序补权限 / 分组 / 技能。

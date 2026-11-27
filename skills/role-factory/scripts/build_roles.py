@@ -2,7 +2,8 @@
 
 内容真源是 skills/role-factory/references/roles/ 下的六个 core 文件；
 extras 在 references/roles/extended/，不参与拼接与上限。
-本脚本只做拼接、写盘，并校验 core + 生成时附加行 ≤2000 字（description 上限）。
+本脚本只做拼接、写盘，并按 description 契约（职责摘要 + 「完整规则见工作区 AGENTS.md」
+指针 + 生成时附加行）拼装并校验总长 ≤2000 字（description 上限）。
 
 六份角色文件是**自包含**的指令原文（建 Bot 时直接取这一份粘贴），所以
 「只读」「不改代码」这类要求在几个角色里各写一遍是必要的，不是冗余：
@@ -30,13 +31,22 @@ HEADER = (
 )
 
 PREAMBLE = (
-    "角色：总管 + 3 个职能角色（专家 / DevOps / QA）+ 两个可选（助理 / BotBuilder）。"
+    "角色：总管 + 助理 + BotBuilder 默认建（通用分组）；"
+    "用户指明项目时追加 专家 / DevOps / QA（项目分组）。"
 )
+
+# description 的固定中段：指向工作区指令文件，规则内容本身不进 description
+POINTER = "完整规则见工作区 AGENTS.md"
+
+
+def utf16_length(text: str) -> int:
+    """按 UTF-16 码元计字数，和 PowerShell .Length、Openbot JS string length 同口径。"""
+    return len(text.encode("utf-16-le")) // 2
 
 
 def role_length(path: Path) -> int:
-    """按 UTF-16 码元计字数，和 PowerShell .Length、Openbot JS string length 同口径。"""
-    return len(path.read_text(encoding="utf-8").encode("utf-16-le")) // 2
+    """core 文件本身的字数（不含附加行）。"""
+    return utf16_length(path.read_text(encoding="utf-8"))
 
 
 def appended_line() -> str:
@@ -49,11 +59,31 @@ def appended_line() -> str:
     return block
 
 
+def summary_of(path: Path) -> str:
+    """取 core 的职责摘要：跳过标题行与空行，取首个正文行，去掉引用符与「职责：」前缀。
+
+    摘要不另写：它就是 core 的第一句职责话，改摘要就去改 core。
+    """
+    for raw in path.read_text(encoding="utf-8").splitlines():
+        text = raw.strip()
+        if not text or text.startswith("#"):
+            continue
+        if text.startswith(">"):
+            text = text[1:].strip()
+        return text.removeprefix("职责：")
+    raise ValueError(f"{path.name} 没有可作摘要的正文行")
+
+
+def description_of(path: Path) -> str:
+    """按契约拼 description：职责摘要 + 指针 + 附加行；来源行不进 description。"""
+    return f"{summary_of(path)} {POINTER} {appended_line()}"
+
+
 def check_role_size(path: Path) -> int:
-    """校验 core + 生成时附加行不超过 description 上限。"""
-    length = role_length(path) + len(appended_line())
+    """校验拼好的 description（摘要 + 指针 + 附加行）不超过 description 上限。"""
+    length = utf16_length(description_of(path))
     if length > ROLE_MAX:
-        raise ValueError(f"{path.name} core + 附加行 {length} 字，超过 {ROLE_MAX}")
+        raise ValueError(f"{path.name} description {length} 字，超过 {ROLE_MAX}")
     return length
 
 
@@ -83,7 +113,7 @@ def main() -> int:
         f"{name} {check_role_size(ROLES_DIR / f'{name}.md')}" for name in ROLE_ORDER
     )
     print(f"已生成 {TARGET.name}: {len(text)} 字符 / {text.count(chr(10))} 行")
-    print(f"core + 附加行字数: {lengths}")
+    print(f"description 字数（摘要 + 指针 + 附加行）: {lengths}")
     return 0
 
 
