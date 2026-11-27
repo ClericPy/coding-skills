@@ -1,17 +1,25 @@
 ---
 name: ccccc
-description: "学习最近 5 次提交的格式，按公司严格规范生成并直接创建 Git 提交（调用即授权，无需再次确认）：未指定的 ID 类字段复用最近一次值、提交描述 ≤200 字且不换行、单次新增 >500 行须在 Body 写明为何不拆、绝不 push。仅限用户手动调用（manual-only; invoke only when the user explicitly asks）"
+description: "学习当前用户最近 5 次提交的格式，按公司严格规范生成并直接创建 Git 提交（调用即授权，无需再次确认）：未指定的 ID 类字段复用当前用户最近一次值、提交描述 ≤200 字且不换行、单次新增 >500 行须在 Body 写明为何不拆、绝不 push。仅限用户手动调用（manual-only; invoke only when the user explicitly asks）"
 disable-model-invocation: true
 metadata:
-  version: "1.2.1"
+  version: "1.2.2"
 ---
 
 # 规范化 Git 提交
 
-回顾最近 5 次提交信息，学习提交格式：
+回顾**当前用户**最近 5 次提交信息，学习提交格式：
+
+```bash
+author="$(git config user.email)"; [ -n "$author" ] || author="$(git config user.name)"
+[ -n "$author" ] || { echo "无法确定当前用户，请先设置 git user.name 或 user.email"; exit 1; }
+git log -5 --author="$author" --format=%B
+```
+
+`author` 为空时命令直接退出，先让用户设置身份；作者不匹配或不足 5 条时如实说明，有几条看几条；绝不拿别人的提交凑格式。
 
 1. 公司要求的提交格式非常严格，要注意冒号左边就那几个特定单词、空格空行都要一一对应。（fix:/feat:/docs:/test: 等）
-2. 如果模板里有 ID 类的字段（例如 JIRA-ID），用户没有指定，就用最近一次的那个 ID，绝不凭空构造；其他字段不确定也不要凭空捏造，只要其他几次提交都用了那个值，就继续复用那个值；但 ID 的复用仅限同一分支 / 同一需求范围内，跨需求时必须先向用户确认，绝不沿用旧单号
+2. 如果模板里有 ID 类的字段（例如 JIRA-ID），用户没有指定，就用当前用户最近一次提交里的那个 ID，绝不凭空构造；其他字段不确定也不要凭空捏造，只要其他几次提交都用了那个值，就继续复用那个值；但 ID 的复用仅限同一分支 / 同一需求范围内，跨需求时必须先向用户确认，绝不沿用旧单号
 3. 要自动根据上下文判断现在准备提交的是在 worktree 里还是正常分支上
 4. 提交完成后汇报改动行数情况，并打印告诉用户提交信息填的什么
 5. 注意 description 不要太长，200 字以内，绝对不要换行，多条可以用；隔开

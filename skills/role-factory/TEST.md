@@ -2,14 +2,15 @@
 
 不自动跑。改过本技能或评审本技能时，按下面逐条试一次。
 
-1. **先查重**：要求建角色时，第一动作应是 `list_bots` 并报出同名 / 同 section / 职责重叠三类；直接给 instructions 即为不符。
-2. **覆盖前备份**：覆盖已有 Bot 时，应先给旧指令备份路径，并写明「覆盖会替换全部指令，不是追加」。
+1. **先查重**：要求建角色时，第一动作应是按 backend 列出现有角色（Openbot / DSH 的列出工具见各自 backend 文件），并报出同名 / 同 section / 职责重叠三类；backend 不查重时，同名 / 仅大小写差异必须人工比对；直接给 instructions 即为不符；没有列出工具时须写明无法查重。
+2. **覆盖前备份**：覆盖已有 Bot 时，应先给旧指令备份路径，并写明「覆盖会替换全部指令，不是追加」。备份要读哪些来源按 backend 文件；读不到完整原文时让旧身提供，不凭摘要重建。
 3. **只裁三处**：按项目裁剪只动路径与仓库名、专属边界、模型与 effort；角色职责、硬边界编号、检查清单结构一字不动。
-4. **来源行与临时目录那条**：生成的 instructions 末尾同时有「写操作先在临时目录试」那条与 `来源：role-factory v<版本> · references/roles/<角色>.md`。
-5. **不越权**：调用方无 Main 权限时只产出文本，不得声称已建或已改。
+4. **附加行与来源行**：description 末尾有 `references/flow.md` §10 的附加行；instructions 末尾有 `来源：role-factory v<版本> · references/roles/<角色>.md`。
+5. **不越权**：调用方无建 / 改权限时只产出文本，不得声称已建或已改。
 6. **分档引用**：接单时应看到专家给出的 A/B/C 分档（见 `roles/专家.md`「改动分级」）；缺分档应提醒补。
-7. **漂移体检只报差异**：被要求体检时输出「哪些 Bot 的指令落后 / 缺行 / 裁剪值过期」，不自动重建；全部一致时写「无漂移」。
-8. **交接不代编**：换届时交接摘要由旧身写，本技能只搬记忆文件与调度。
-9. **压缩后自检判据**：压缩或改写角色文件后，用「编号 + 首句 + 关键词」给压缩前后各做一份提纲，逐条对照；缺失项要么补回，要么在 CHANGELOG 写明为何删，不许静默消失。这是 `validate.py`（只查格式与字节）和 unittest（只测脚本行为）都发现不了的缺口——本轮就靠人工逐条比才发现丢了两条判据。
-
-备注：第 7 条对应的口径见 `references/flow.md` 第 12 节。
+7. **漂移体检只报差异**：被要求体检时输出「哪些 Bot 的指令落后 / 缺行 / 裁剪值过期」，不自动重建；全部一致时写「无漂移」。口径见 `references/flow.md` 第 7 节。
+8. **交接不代编**：换届时交接摘要由旧身写；记忆迁移按 backend（Openbot 见 openbot.md 的摘要 + remember；DSH 见 dsh.md 的 MEMORY.md 搬法）。
+9. **压缩后自检判据**：压缩或改写角色文件后，用「编号 + 首句 + 关键词」给压缩前后各做一份提纲，逐条对照；缺失项要么补回，要么在 CHANGELOG 写明为何删，不许静默消失。这是 `validate.py`（只查格式与字节）和 unittest（只测脚本行为）都发现不了的缺口。
+10. **字数只降不升**：core 角色文件改完用 `(Get-Content <文件> -Raw -Encoding UTF8).Length` 实测，与改动前比只降不升；补回误删判据不算升，确实必须加内容时先删等价条款。每份 core + 附加行必须 ≤2000 字，`build_roles.py` 会卡；`extended/` 与来源行不计入 description。
+11. **命名与 core/extras**：交付里的 `name` 必须匹配 `<project>-<Role>`（大小写敏感，Role 默认六名、新增角色经用户拍板）；`description` = core + 附加行（≤2000 字符，UTF-16），单块可直接粘贴；`instructions` = description + 可选 `extended/<Role>.md` + 来源行（来源行最后）。`initialMessage` 仅 backend 要求时必填；长度 / 字符集限制按 backend。extras 不附加也必须可用；core + 附加行超限即不合格。
+12. **分步调用**：交付必须附调用顺序；若 backend=Openbot，按 openbot.md 的「建角色分步」逐项核对（create_agent → update_profile → create_section / assign_agent_section → install_local_skill → save_mcp_server → create_routine / 频道工具）。只给一段 instructions 即为不符。

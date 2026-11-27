@@ -1,6 +1,15 @@
+---
+name: install-toolchain
+description: "按清单批量安装 / 更新 AI 技能、MCP server 与 CLI 工具链：先问绑定哪些 agent，再逐项检查已装项、按类型安装并汇报结果。仅限用户手动调用（manual-only; invoke only when the user explicitly asks）"
+disable-model-invocation: true
+compatibility: "需要 npx（Node.js）与网络；部分条目需要包管理器、系统权限或 API key"
+metadata:
+  version: "1.0.0"
+---
+
 # 批量安装 AI 技能 / 插件（Skills + MCP）
 
-> 用法：把本文件整段粘贴给 AI 编程工具（claude-code / codex / opencode 等），由它按下面步骤逐项执行。
+> 用法：调用 `/install-toolchain` 后按下面步骤逐项执行。首次使用先按 README 安装本技能：`npx skills add ClericPy/coding-skills --skill install-toolchain -g -a <agent> -y`。
 > 所有命令里出现的 `<AGENTS>` 都来自你第 0 步选出来的智能体列表，多 agent 时展开成多个 `--agent` 参数。
 > **动手前先查一遍已装清单**（`npx skills list -g`、各 harness 的 `mcp list` / `--dump-config`、`<工具> --version`）：**已经装好且能用的条目直接跳过**，别重装、别覆盖我本地的配置。
 
@@ -257,7 +266,7 @@ npx skills add vercel-labs/agent-browser --agent <AGENTS> -g -y
 
 ## 第 9 步：ClericPy/coding-skills（skill）
 
-**简介**：中文 Python 开发者 ClericPy 个人维护的一组编码 skills 集合，含 8 个技能：`ccccc`（规范化提交）、`ppppp`（提示词调制）、`ttttt`（tmux 终端接管）、`wwwww`（openspec change 全流程）、`yyyyy`（变更验收，点名唤醒）、`code-review-expert`（代码审查，点名唤醒）、`change-linter`（L1–L4 分级后置校验，点名唤醒）、`role-factory`（建/改 Bot 角色与换届，可自动触发）。属于 skill，用 npx skills 安装并绑定 agent。
+**简介**：中文 Python 开发者 ClericPy 个人维护的一组编码 skills 集合，含 9 个技能：`ccccc`（规范化提交）、`ppppp`（提示词调制）、`ttttt`（tmux 终端接管）、`wwwww`（openspec change 全流程）、`yyyyy`（变更验收，点名唤醒）、`code-review-expert`（代码审查，点名唤醒）、`change-linter`（L1–L4 分级后置校验，点名唤醒）、`role-factory`（建/改 Bot 角色与换届，可自动触发）、`install-toolchain`（本安装流程，仅手动）。属于 skill，用 npx skills 安装并绑定 agent。
 
 > ⚠️ 两个坑：①`npx skills update` 是**更新**命令，只对已装过的技能生效，**不会首次安装**，没装过要先 `add`；②`update` 只认**技能名**，不认仓库 slug——写 `npx skills update ClericPy/coding-skills -g` 会输出 `No installed skills found matching:` 并**静默无操作**（实测退出码 0）。
 > ③个别技能 update 可能报失败，重跑一次 `add` 幂等覆盖即可，不会产生重复。
@@ -314,6 +323,6 @@ npx skills add vercel-labs/skills --skill find-skills --agent <AGENTS> -g -y
 2. **类型别搞混**：标为 skill 的条目（i-have-adhd、Mattpocock、ClericPy/coding-skills、skill-creator、caveman、agent-browser、find-skills）一律 `npx skills add`，**不要**写成 MCP 配置或包管理器命令（agent-browser 另有 CLI，用 npm / brew / cargo 装，同样**不要**写 MCP 配置）；标为 MCP 的条目（repomix、chrome-devtools-mcp、anysearch、codegraph serve --mcp）才写 MCP 配置。
 3. 需要 key 的只有第 6 步 anysearch：**停下来弹窗问我要 key**，拿到后**先按目标 agent 的语法写环境变量引用**，该 agent 不支持（HTTP MCP 只收静态 headers 时）才退回明文并告知我「配置文件已含密钥」；任何情况下都不要留着 `<ANYSEARCH_API_KEY>` 占位符就当完成。
 4. 每个条目装完用一行输出告诉我结果（成功 / 失败 / 已存在），失败的把报错贴出来，不要静默跳过。
-5. 命令以本文件给出的为准，不要自行换成别的工具或参数。
+5. 命令以本技能给出的为准，不要自行换成别的工具或参数。
 6. **先查再装**：每条动手前先确认是否已经装过（`npx skills list -g` / `npx skills list`、`claude mcp list`、`dsh --profile web --dump-config`、`<工具> --version`）；已装且能用的**直接跳过**，只在结果里标一句「已存在」，不要重装、不要覆盖我的本地配置。
 7. **chrome-devtools-mcp 只装不启用**：命令与配置准备好即可，别写进生效配置、别替我启用（见第 5 步）。
