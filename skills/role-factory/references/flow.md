@@ -4,7 +4,7 @@
 
 - **backend**：默认 generic（`backends/default.md`）；用户明确说 Openbot 才读 `backends/openbot.md`；DSH legacy 读 `backends/dsh.md`。工具名、字段限制、调用顺序都在 backend 文件，本文件只写通用动作。
 - **name（严格，大小写敏感）**：`<project>-<Role>`。`project` 用小写 kebab（`[a-z0-9]+(?:-[a-z0-9]+)*`）；`Role` 默认用六名之一，按原样大小写：`总管` / `专家` / `DevOps` / `QA` / `助理` / `BotBuilder`；新增角色先由用户拍板定名，再按同一格式加入 `scripts/build_roles.py` 的 `ROLE_ORDER` 与 README 技能表。例：`coding-skills-QA`、`coding-skills-BotBuilder`。不匹配就报错并给合规候选，不自动改名；用户坚持自定义名时需显式确认并记录。
-- **title**：显示名，`<Role> · <project>`，通用角色写 `<Role> · 通用`（如「总管 · 通用」）；**section**：分组名，取值只有三种——`通用`（总管 / 助理 / BotBuilder）、`<project>`（该项目开发团队）、`待下线`（退休身）。`title` 的后半段与 `section` 取同一个词，不另起修饰名。
+- **title**：显示名，`<Role> · <section>`——通用角色取「通用」（如「总管 · 通用」）、项目角色取项目名（如「专家 · coding-skills」）；**section**：分组名，取值只有三种——`通用`（总管 / 助理 / BotBuilder）、`<project>`（该项目开发团队）、`待下线`（退休身）。`title` 的后半段与 `section` 取同一个词，不另起修饰名。
 - **频道**：建团队流程**不建**（硬禁止）；仅用户点名「要群 / 频道」时建，建前说明成本并等确认。理由与流程见 §13。
 - **退休名**：`retired-<project>-<Role>`；旧身先改成这个，再挪「待下线」。
 - **description**：职责摘要 + `完整规则见工作区 AGENTS.md` 指针 + 「临时目录」附加行，≤2000 字（本技能通用上限）；摘要取 core 首个正文行，不另写；backend 有更小限制时以 backend 为准。
@@ -108,7 +108,7 @@ preconditions: tools / credentials / grouping / model-effort / degradation
 | 通用参数 | 怎么给 |
 | --- | --- |
 | `name` | 严格 `<project>-<Role>`，大小写敏感；见 §0 |
-| `title` | 显示名，`<Role> · <project>` |
+| `title` | 显示名，`<Role> · <section>`（通用角色「总管 · 通用」、项目角色「专家 · coding-skills」） |
 | `description` | 职责摘要（core 首个正文行）+ `完整规则见工作区 AGENTS.md` 指针 + 附加行（≤2000 字），默认单块；不含来源行 |
 | `initialMessage` | 仅 backend 要求时填；默认 backend 没有该字段就写「不适用」 |
 | `instructions` | description + 可选 `extended/<Role>.md` + 来源行（来源行最后）；长指令落点按 backend |
