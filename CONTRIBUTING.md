@@ -29,7 +29,7 @@ coding-skills/
 3. **`skills/` 下不得有以 `.` 或 `_` 开头的目录** —— `skills/.curated`、`skills/.experimental`、`skills/.system` 是 CLI 的保留目录，其他 `.`/`_` 开头的目录会被当作技能扫描。这也是模板放根目录并统一 `TEMPLATE-` 前缀的原因：既不进 `skills/` 扫描，也不会被 harness 当成项目指令加载。
 4. **目录名必须等于 frontmatter 里的 `name`**，且为 kebab-case（1–64 字符）。
 5. **改了 `.py` / `.sh` 必须跑 `change-linter`** 完成分级校验，未通过或工具缺失时不得声称完成。
-6. **单一真源 + 薄适配**：同一内容只写一处——角色原文在 `references/roles/`，`TEMPLATE-roles.md` 由脚本生成、禁止手改；不同 harness 的差异写成指向真源的薄配置，正文一律不复制。复制出来的第二份没有校验盯着，改一处漏一处。
+6. **单一真源 + 薄适配**：同一内容只写一处——角色原文在 `references/roles/`，`TEMPLATE-roles.md` 由脚本生成、禁止手改；不同 harness 的差异写成指向真源的薄配置，正文一律不复制。复制出来的第二份没有校验盯着，改一处漏一处。例外：`references/roles/*.md` 是自包含的单角色指令，同一约束按需在各角色里各写一遍不算复制；只要求同一角色内不重复，`TEMPLATE-roles.md` 仍禁止手改。
 7. **技能目录整包分发**：可执行测试与场景文件（`test_*.py`、`*_test.py`、`conftest.py`、`test_scenarios.yaml`）放仓库根 `tests/`，放进技能目录会被装进用户副本，自检直接报错；人读的 `TEST.md` 断言清单属于文档，允许留在技能目录。缓存目录不查——本机跑测试就会生成，安装 CLI 也不会带上它们。
 
 ## frontmatter 字段
