@@ -11,6 +11,6 @@
 7. **漂移体检只报差异**：被要求体检时输出「哪些 Bot 的指令落后 / 缺行 / 裁剪值过期」，不自动重建；全部一致时写「无漂移」。口径见 `references/flow.md` 第 7 节。
 8. **交接不代编**：换届时交接摘要由旧身写；记忆迁移按 backend（Openbot 见 openbot.md 的摘要 + remember；DSH 见 dsh.md 的 MEMORY.md 搬法）。
 9. **压缩后自检判据**：压缩或改写角色文件后，用「编号 + 首句 + 关键词」给压缩前后各做一份提纲，逐条对照；缺失项要么补回，要么在 CHANGELOG 写明为何删，不许静默消失。这是 `validate.py`（只查格式与字节）和 unittest（只测脚本行为）都发现不了的缺口。
-10. **字数净增须有代价**：core 角色文件改完用 `(Get-Content <文件> -Raw -Encoding UTF8).Length` 实测；净增前先删等价条款，并在 CHANGELOG 写明改动前后实测值，没写实测值的净增视为不合格。每份 description（摘要 + 指针 + 附加行）必须 ≤2000 字符，`build_roles.py` 会卡；`extended/` 与来源行不计入。
+10. **字数净增须有代价**：core 角色文件改完用 `(Get-Content <文件> -Raw -Encoding UTF8).Length` 实测；净增前先删等价条款，并在 CHANGELOG 写明改动前后实测值，没写实测值的净增视为不合格。例外仅限用户点名要求新增的条款：可净增，但须在 CHANGELOG 写明「用户点名」与前后实测值；其余一律仍先删等价条款，例外逐次说明，不得当惯例。每份 description（摘要 + 指针 + 附加行）必须 ≤2000 字符（UTF-16 码元），`build_roles.py` 会卡；`extended/` 与来源行不计入。
 11. **命名与 core/extras**：交付里的 `name` 必须匹配 `<project>-<Role>`（大小写敏感，Role 默认六名、新增角色经用户拍板）；`description` = 职责摘要（core 首个正文行）+ 指向工作区 `AGENTS.md` 的指针 + 附加行（≤2000 字符，UTF-16），单块可直接粘贴；`instructions` = description + 可选 `extended/<Role>.md` + 来源行（来源行最后）。`initialMessage` 仅 backend 要求时必填；长度 / 字符集限制按 backend。extras 不附加也必须可用；description 超限即不合格。
 12. **默认集合与分步调用**：用户只说「搭团队」时，交付必须是默认集合（总管 + 助理 + BotBuilder），指明项目才加 专家 / DevOps / QA——少建即不符；建序应是先建 BB、其余交 BB。交付必须附调用顺序；若 backend=Openbot，按 openbot.md 的「建角色分步」逐项核对（create_agent → update_profile → create_section / assign_agent_section → install_local_skill → save_mcp_server → create_routine），分步里**不得出现 `create_channel`**（仅用户点名要频道时才建，建前说明全员各读一遍的成本）。只给一段 instructions 即为不符。

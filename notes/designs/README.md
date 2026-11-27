@@ -6,6 +6,6 @@ B/C 档改动的 Spec 落在这个目录，命名 `<YYYY-MM-DD>-<slug>.md`；首
 
 | 日期 | 主题 | 状态 | 指针 | 备注 |
 | --- | --- | --- | --- | --- |
-| 2026-11-28 | role-factory 一次建全团队（默认总管+助理+BB、项目加专家/DevOps/QA、通用与项目分组、语言白名单、频道默认不建、字段完整性） | 草案 | [2026-11-28-role-factory-full-team.md](./2026-11-28-role-factory-full-team.md) | B 档；用户已拍板 4 项，无阻塞待决 |
+| 2026-11-28 | role-factory 一次建全团队（默认总管+助理+BB、项目加专家/DevOps/QA、通用与项目分组、语言白名单、频道默认不建、字段完整性） | 已验收 | [2026-11-28-role-factory-full-team.md](./2026-11-28-role-factory-full-team.md) | B 档；4 项已拍板；QA 已验收（head ec765ed，未 push） |
 
 索引随仓库走；`notes/designs/` 下的具体 Spec 默认不入库，所以表里的指针可能只在本机存在——换机前自己迁移。
