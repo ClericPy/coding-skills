@@ -64,7 +64,7 @@ metadata:
 - **多项目并行**：每个项目各一套（专家 / DevOps / QA），隔离优先。
 - **大项目**才把专家拆成「需求」与「方案评审」两个 Bot；人手不足时一个 Bot 兼两个视角。
 
-命名：`name` 严格 `<project>-<Role>`，大小写敏感；`project` 用小写 kebab，`Role` 默认用六名定稿（`总管` / `专家` / `DevOps` / `QA` / `助理` / `BotBuilder`），新增角色先由用户拍板定名再加入白名单。`title` 负责显示（`<Role> · <section>`：通用角色取「通用」、项目角色取项目名）。退休名 `retired-<project>-<Role>`。不匹配就报错并给合规候选，不自动改名；用户坚持自定义名时需显式确认并记录。
+命名：`name` 分两组——「通用」分组角色（`总管` / `助理` / `BotBuilder`）只写 `<Role>`，不带项目前缀；项目角色写 `<project>-<Role>`，`<project>` 取该角色的分组名（小写 kebab）。大小写敏感，`Role` 默认用六名定稿，新增角色先由用户拍板定名并定它属通用还是项目，再加入白名单。`title` 负责显示（`<Role> · <section>`：通用角色取「通用」、项目角色取项目名）。退休名：通用 `retired-<Role>`、项目 `retired-<project>-<Role>`。不匹配就报错并给合规候选，不自动改名；用户坚持自定义名时需显式确认并记录。
 
 分组与语言：`section` 三种取值——通用角色（总管 / 助理 / BotBuilder）落「通用」，项目开发团队落 `<project>`，退休身落「待下线」；分组名与 `title` 同源，随对话语言翻译（中文「通用」/ 英文 `General`），`QA` / `DevOps` / `BotBuilder` 与 project 名、路径命令不译。白名单见 `references/flow.md` §0。
 

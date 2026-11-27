@@ -46,7 +46,7 @@ preconditions: tools / credentials / grouping / model-effort / degradation
 
 | 层 | 字段 | 三态 | 判据 |
 | --- | --- | --- | --- |
-| 身份 | name | 必填 | 严格 `<project>-<Role>`；不合规报错并给候选，不自动改名 |
+| 身份 | name | 必填 | 严格：通用角色 `<Role>`（`总管` / `助理` / `BotBuilder`，无项目前缀）、项目角色 `<project>-<Role>`；不合规报错并给候选，不自动改名 |
 | 身份 | title | 必填 | `<Role> · <section>`：通用角色「总管 · 通用」、项目角色「专家 · coding-skills」 |
 | 身份 | description | 必填 | 摘要 + `完整规则见工作区 AGENTS.md` + 附加行，≤2000 |
 | 身份 | initialMessage | 有条件 | backend 必填时才有（Openbot 必填）；不回读，建时确认非空 |

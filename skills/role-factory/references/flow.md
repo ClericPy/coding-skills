@@ -3,13 +3,13 @@
 ## 0 backend 与命名
 
 - **backend**：默认 generic（`backends/default.md`）；用户明确说 Openbot 才读 `backends/openbot.md`；DSH legacy 读 `backends/dsh.md`。工具名、字段限制、调用顺序都在 backend 文件，本文件只写通用动作。
-- **name（严格，大小写敏感）**：`<project>-<Role>`。`project` 用小写 kebab（`[a-z0-9]+(?:-[a-z0-9]+)*`）；`Role` 默认用六名之一，按原样大小写：`总管` / `专家` / `DevOps` / `QA` / `助理` / `BotBuilder`；新增角色先由用户拍板定名，再按同一格式加入 `scripts/build_roles.py` 的 `ROLE_ORDER` 与 README 技能表。例：`coding-skills-QA`、`coding-skills-BotBuilder`。不匹配就报错并给合规候选，不自动改名；用户坚持自定义名时需显式确认并记录。
+- **name（严格，大小写敏感）**：分两种——`section` 为「通用」的角色，`name` 就是 `<Role>`，不带项目前缀；项目角色的 `name` = `<project>-<Role>`，`<project>` 取该角色的 `section` 名（项目分组名，英文小写 kebab，`[a-z0-9]+(?:-[a-z0-9]+)*`）；`Role` 默认用六名之一，按原样大小写：`总管` / `专家` / `DevOps` / `QA` / `助理` / `BotBuilder`；新增角色先由用户拍板定名并定它属「通用」还是项目，再按同一格式加入 `scripts/build_roles.py` 的 `ROLE_ORDER` 与 README 技能表。例：`coding-skills-QA`（项目）、`BotBuilder`（通用）。不匹配就报错并给合规候选，不自动改名；用户坚持自定义名时需显式确认并记录。
 - **title**：显示名，`<Role> · <section>`——通用角色取「通用」（如「总管 · 通用」）、项目角色取项目名（如「专家 · coding-skills」）；**section**：分组名，取值只有三种——`通用`（总管 / 助理 / BotBuilder）、`<project>`（该项目开发团队）、`待下线`（退休身）。`title` 的后半段与 `section` 取同一个词，不另起修饰名。
 - **频道**：建团队流程**不建**（硬禁止）；仅用户点名「要群 / 频道」时建，建前说明成本并等确认。理由与流程见 §13。
-- **退休名**：`retired-<project>-<Role>`；旧身先改成这个，再挪「待下线」。
+- **退休名**：通用角色 `retired-<Role>`，项目角色 `retired-<project>-<Role>`；旧身先按它所在分组改成这个，再挪「待下线」；两种写法都不用 `·`。名字已被占（同一角色连续换届、旧身未删）时按 §1 问用户，不自动加序号。
 - **description**：职责摘要 + `完整规则见工作区 AGENTS.md` 指针 + 「临时目录」附加行，≤2000 字（本技能通用上限）；摘要取 core 首个正文行，不另写；backend 有更小限制时以 backend 为准。
 - **core + extras**：`roles/<Role>.md` 是 core，加附加行后作为 `description`；`instructions` = description + 可选 `roles/extended/<Role>.md` + 来源行（来源行最后）。extras 可选，不影响 core 单块独立可用。
-- **旧名迁移**：`总管`、`退休·总管` 等不符合新格式的旧名只在 DSH legacy 下临时保留；新建/换届默认用严格名。
+- **旧名迁移**：`退休·总管`、`Name 总管` 等不符合新格式的旧名只在 DSH legacy 下临时保留（`总管` 本身已合规，不属此类）；新建/换届默认用严格名。
 
 ### 语言白名单（判定依据＝用户对话语言）
 
@@ -19,7 +19,7 @@
 | `QA` / `DevOps` / `BotBuilder` | **不译** | 原样 | 原样 |
 | 侧栏分组 | 译 | `通用` | `General` |
 | 项目分组名 | 不译（英文 kebab） | `coding-skills` | 同 |
-| `name` 的 Role 段 | 用该语言定稿名 | `coding-skills-总管` | `coding-skills-Manager` |
+| `name` 的 Role 段 | 用该语言定稿名 | 通用 `总管`、项目 `coding-skills-专家` | 通用 `Manager`、项目 `coding-skills-Architect` |
 | 路径 / 命令 / 字段名 / 代码标识 | 不译 | 原样 | 原样 |
 
 不译项必须写进白名单：翻译 `QA` 会让同一角色在两种语言下叫两个名字，查重与换届都会错开。
@@ -67,7 +67,7 @@
 - **触发词**：换届、焕新、复活、重生、转生、换代、重刷、交接换代。必须指名对象（如「给 coding-skills 的 QA 换届」「把总管复活」）；只说词不说对象时先问一句，别乱动。
 - **为什么**：会话过长会变慢（上下文每轮重发、折叠会丢细节）。换届 = 保住记忆与交接，换一个新会话。
 - **流程（通用动作；工具名见 backend）**：
-  1. **腾名字**：旧身改退休名 `retired-<project>-<Role>`（或该 backend 允许的退休名），再挪进「待下线」；改名必须做，挪分组不释放名字。backend 不查重时，本技能在 §1 保证唯一。
+  1. **腾名字**：旧身改退休名（通用 `retired-<Role>`、项目 `retired-<project>-<Role>`；或该 backend 允许的退休名），再挪进「待下线」；改名必须做，挪分组不释放名字。backend 不查重时，本技能在 §1 保证唯一。
   2. **建新身**：建同指令的新角色；记忆迁移按 backend（能搬文件的搬，不能跨 agent 的由旧身写摘要、新身重建）；权限 / 负责人身份由用户在平台给。
   3. **交接摘要由旧身写**（BotBuilder 不编内容——它不知道对方在做什么）：在做的、最近刚做完的、待授权项、当前仓库 HEAD 与未推提交、必要记忆。**不要另写「精华条目」**：与被交接方原有条目近义不重合，机械删会丢边界。
   4. **收尾**：权限 / 负责人由用户给；删除按 backend（有 owner 审批的走审批，只能 GUI 删的让用户删）。Bot 侧没有通用删除工具。
@@ -107,7 +107,7 @@ preconditions: tools / credentials / grouping / model-effort / degradation
 
 | 通用参数 | 怎么给 |
 | --- | --- |
-| `name` | 严格 `<project>-<Role>`，大小写敏感；见 §0 |
+| `name` | 严格：通用角色 `<Role>`（无项目前缀）、项目角色 `<project>-<Role>`；大小写敏感；见 §0 |
 | `title` | 显示名，`<Role> · <section>`（通用角色「总管 · 通用」、项目角色「专家 · coding-skills」） |
 | `description` | 职责摘要（core 首个正文行）+ `完整规则见工作区 AGENTS.md` 指针 + 附加行（≤2000 字），默认单块；不含来源行 |
 | `initialMessage` | 仅 backend 要求时填；默认 backend 没有该字段就写「不适用」 |
