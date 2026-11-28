@@ -37,7 +37,7 @@ A personal coding-workflow skill collection for Claude Code and any tool that re
 
 | 技能 | 用途 | 调用名 | 调用方式 |
 | --- | --- | --- | --- |
-| [**ccccc**](./skills/ccccc/SKILL.md) | 按公司严格规范生成并创建 Git 提交：先取当前用户最近 5 次提交学格式、复用已有 ID 字段、描述 ≤200 字不换行、单次新增 ≤500 行、绝不 push | `/ccccc` | 仅手动 |
+| [**ccccc**](./skills/ccccc/SKILL.md) | 按公司严格规范生成并创建 Git 提交：先取当前用户最近 5 次提交学格式、复用已有 ID 字段、描述 ≤200 字不换行、单次新增 ≤500 行、绝不 push；点名唤醒，DevOps 提交时按角色指令可直接调用 | `/ccccc` | 点名唤醒 |
 | [**ppppp**](./skills/ppppp/SKILL.md) | 提示词调制器：按场景判定表匹配 10 个模板并填充占位符，只输出调制后的提示词，不回答原问题 | `/ppppp` | 仅手动 |
 | [**ttttt**](./skills/ttttt/SKILL.md) | ⚠️ 接管 tmux 会话执行终端操作：「看-想-做」闭环，含 base64 防转义通道与破坏性命令确认 | `/ttttt` | 仅手动 |
 | [**wwwww**](./skills/wwwww/SKILL.md) | 执行 openspec change 全流程：Worktree 隔离 → 实现自测 → 验收 → 存档 → 提交 → rebase + merge --ff-only 合并 | `/wwwww` | 仅手动 |

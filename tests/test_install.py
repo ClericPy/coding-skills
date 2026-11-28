@@ -133,7 +133,7 @@ class InstallCliTest(unittest.TestCase):
         code, out = self.add(project, "-a", AGENT)
         self.assertEqual(code, 0, out)
         installed = project / AGENT_DIR / "skills"
-        manual = (installed / "ccccc" / "SKILL.md").read_text(encoding="utf-8")
+        manual = (installed / "ppppp" / "SKILL.md").read_text(encoding="utf-8")
         automatic = (installed / "role-factory" / "SKILL.md").read_text(
             encoding="utf-8"
         )

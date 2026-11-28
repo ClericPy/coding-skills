@@ -789,7 +789,7 @@ class ValidateCliTest(CliTestCase):
         root = self.copy_repo_inputs()
         code, out = self.run_cli(root / "scripts" / "validate.py", root)
         self.assertEqual(code, 0, out)
-        for name in ("change-linter", "code-review-expert", "yyyyy"):
+        for name in ("ccccc", "change-linter", "code-review-expert", "yyyyy"):
             with self.subTest(skill=name):
                 lines = [line for line in out.splitlines() if f"name={name}" in line]
                 self.assertEqual(len(lines), 1, f"{name} 未出现在清单里：{out}")
@@ -799,7 +799,7 @@ class ValidateCliTest(CliTestCase):
     def test_unrecognized_invocation_value_warns(self) -> None:
         """`disable-model-invocation: yes` 语义不确定，必须告警而不是静默当成「可自动」。"""
         root = self.copy_repo_inputs()
-        target = root / "skills" / "ccccc" / "SKILL.md"
+        target = root / "skills" / "ppppp" / "SKILL.md"
         target.write_text(
             target.read_text(encoding="utf-8").replace(
                 "disable-model-invocation: true", "disable-model-invocation: yes"
@@ -820,7 +820,7 @@ class ValidateCliTest(CliTestCase):
         root = self.copy_repo_inputs()
         self.rewrite_skill(
             root,
-            "ccccc",
+            "ppppp",
             "disable-model-invocation: true",
             "disable-model-invocationn: true",
         )
@@ -893,7 +893,7 @@ class ValidateCliTest(CliTestCase):
         root = self.copy_repo_inputs()
         self.rewrite_skill(
             root,
-            "ccccc",
+            "ppppp",
             "disable-model-invocation: true",
             "disable-model-invocation:",
         )
