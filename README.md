@@ -39,7 +39,6 @@ A personal coding-workflow skill collection for Claude Code and any tool that re
 | --- | --- | --- | --- |
 | [**ccccc**](./skills/ccccc/SKILL.md) | 按公司严格规范生成并创建 Git 提交：先取当前用户最近 5 次提交学格式、复用已有 ID 字段、描述 ≤200 字不换行、单次新增 ≤500 行、绝不 push；点名唤醒，DevOps 提交时按角色指令可直接调用 | `/ccccc` | 点名唤醒 |
 | [**ppppp**](./skills/ppppp/SKILL.md) | 提示词调制器：按场景判定表匹配 10 个模板并填充占位符，只输出调制后的提示词，不回答原问题 | `/ppppp` | 仅手动 |
-| [**ttttt**](./skills/ttttt/SKILL.md) | ⚠️ 接管 tmux 会话执行终端操作：「看-想-做」闭环，含 base64 防转义通道与破坏性命令确认 | `/ttttt` | 仅手动 |
 | [**wwwww**](./skills/wwwww/SKILL.md) | 执行 openspec change 全流程：Worktree 隔离 → 实现自测 → 验收 → 存档 → 提交 → rebase + merge --ff-only 合并 | `/wwwww` | 仅手动 |
 | [**yyyyy**](./skills/yyyyy/SKILL.md) | 验收进行中的变更（spec 变更或 openspec change，自动判断）：文档代码对齐、测试全过、闸门检查，通过后存档清理。只做闸门，深审请点名 `[[code-review-expert]]` | `/yyyyy` | 点名唤醒 |
 | [**code-review-expert**](./skills/code-review-expert/SKILL.md) | 资深架构师级 Code Review 与文档审验：代码走七维度，提示词文档走文本与提示词判据；只报 ≥80% 置信度问题并分 Blocker/Major/Minor 三档，只给改法、不动手 | `/code-review-expert` | 点名唤醒 |
@@ -47,11 +46,11 @@ A personal coding-workflow skill collection for Claude Code and any tool that re
 | [**role-factory**](./skills/role-factory/SKILL.md) | 建 Bot / 改角色指令 / 搭团队时出角色提示词、initialMessage（如 backend 要求）与角色绑定/分步调用清单：一次建全（总管 + 助理 + BotBuilder 默认建，指明项目加 专家 / DevOps / QA，先建 BB 再由它建其余）、通用与项目分组（通用角色名无项目前缀）、分组名与角色名随对话语言翻译、严格命名与退休名、查重、备份旧指令、按项目裁剪；默认不建频道；默认通用，Openbot / DSH 按 backend 引用；只出文本，建 Bot 由有权限的调用方做 | `/role-factory` | 可自动触发 |
 | [**install-toolchain**](./skills/install-toolchain/SKILL.md) | 按清单批量安装 / 更新 AI 技能、MCP server 与 CLI 工具链：先问绑定哪些 agent，再逐项检查已装项、按类型安装并汇报；仅手动 | `/install-toolchain` | 仅手动 |
 
-**仅手动** = 只能由你在 `/` 菜单里主动调用；**点名唤醒** = `disable-model-invocation: false`，但 `description` 限定为只有消息里出现 `[[技能名]]` 形式的点名（或直接写出全名），或角色指令明确写了按该名加载时才调用，其余情形不主动使用；**可自动触发** = 模型也会在合适时机自己调用。**ttttt** 能向真实终端发键、经 ssh 操作远程机器，破坏性命令必须先经你确认（详见其 SKILL.md「安全防线」）。
+**仅手动** = 只能由你在 `/` 菜单里主动调用；**点名唤醒** = `disable-model-invocation: false`，但 `description` 限定为只有消息里出现 `[[技能名]]` 形式的点名（或直接写出全名），或角色指令明确写了按该名加载时才调用，其余情形不主动使用；**可自动触发** = 模型也会在合适时机自己调用。
 
 ## 批量安装工具链（可选）
 
-[`skills/install-toolchain/`](./skills/install-toolchain/) 是一份**手动调用**的安装清单：先问你把技能绑到哪些 agent，再按条目分别用 `npx skills add`（skill 类）、MCP 配置（MCP 类）、包管理器（系统工具类）安装，不会把 skill 装成 MCP。除本仓库 9 个技能外，还覆盖几套常用第三方 skill、MCP server 与 CLI 工具（repomix、chrome-devtools、anysearch、codegraph、agent-browser 等），用不到的条目删掉即可。
+[`skills/install-toolchain/`](./skills/install-toolchain/) 是一份**手动调用**的安装清单：先问你把技能绑到哪些 agent，再按条目分别用 `npx skills add`（skill 类）、MCP 配置（MCP 类）、包管理器（系统工具类）安装，不会把 skill 装成 MCP。除本仓库 8 个技能外，还覆盖几套常用第三方 skill、MCP server 与 CLI 工具（repomix、chrome-devtools、anysearch、codegraph、agent-browser 等），用不到的条目删掉即可。
 
 首次使用先单独装它，再在 agent 里调用：
 

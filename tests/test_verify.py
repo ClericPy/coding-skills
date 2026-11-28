@@ -703,6 +703,17 @@ class AxisFinalizeTest(unittest.TestCase):
 ROLES_BUILDER = REPO_ROOT / "skills" / "role-factory" / "scripts" / "build_roles.py"
 
 
+def load_validate():
+    """按路径加载仓库自检，供行尾门禁的函数级断言。"""
+    spec = importlib.util.spec_from_file_location("coding_skills_validate", VALIDATE)
+    if spec is None or spec.loader is None:
+        raise RuntimeError(f"无法加载 {VALIDATE}")
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = module
+    spec.loader.exec_module(module)
+    return module
+
+
 def load_roles_builder():
     """按路径加载 role-factory 的生成器，供摘要拼装的进程内断言。"""
     spec = importlib.util.spec_from_file_location(
@@ -783,6 +794,24 @@ class ValidateCliTest(CliTestCase):
         code, out = self.run_cli(VALIDATE, REPO_ROOT, "--strict")
         self.assertEqual(code, 0, out)
         self.assertIn("verify: 通过", out)
+
+    def test_crlf_worktree_file_is_error(self) -> None:
+        """工作区 CRLF 会让 `diff -r` 与安装副本出现假差异：非 .bat/.cmd/.ps1 一律报 error。"""
+        root = self.tmp / "crlf"
+        root.mkdir()
+        (root / "notes.md").write_bytes(b"a\r\nb\r\n")
+        (root / "run.bat").write_bytes(b"@echo off\r\n")
+        problems = load_validate().check_line_endings(root)
+        self.assertEqual([item.severity for item in problems], ["error"])
+        self.assertIn("行尾必须是 LF", problems[0].message)
+        self.assertIn("notes.md", problems[0].message)
+        self.assertNotIn("run.bat", problems[0].message)
+
+    def test_repository_worktree_has_no_crlf(self) -> None:
+        """本仓自身的行尾门禁也是干净的：这条失败就说明工作区被写回了 CRLF。"""
+        code, out = self.run_cli(VALIDATE, REPO_ROOT, "--strict")
+        self.assertEqual(code, 0, out)
+        self.assertNotIn("行尾必须是 LF", out)
 
     def test_false_invocation_is_labelled_pointed(self) -> None:
         """`false` 不是「可自动触发」：清单必须标「点名唤醒」，否则收窄过的技能看起来没被收窄。"""

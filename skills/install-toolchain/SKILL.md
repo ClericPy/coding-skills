@@ -4,7 +4,7 @@ description: "按清单批量安装 / 更新 AI 技能、MCP server 与 CLI 工�
 disable-model-invocation: true
 compatibility: "需要 npx（Node.js）与网络；部分条目需要包管理器、系统权限或 API key"
 metadata:
-  version: "1.1.0"
+  version: "1.2.0"
 ---
 
 # 批量安装 AI 技能 / 插件（Skills + MCP）
@@ -266,7 +266,7 @@ npx skills add vercel-labs/agent-browser --agent <AGENTS> -g -y
 
 ## 第 9 步：ClericPy/coding-skills（skill）
 
-**简介**：中文 Python 开发者 ClericPy 个人维护的一组编码 skills 集合，含 9 个技能：`ccccc`（规范化提交，点名唤醒）、`ppppp`（提示词调制）、`ttttt`（tmux 终端接管）、`wwwww`（openspec change 全流程）、`yyyyy`（变更验收，点名唤醒）、`code-review-expert`（代码审查，点名唤醒）、`change-linter`（L1–L4 分级后置校验，点名唤醒）、`role-factory`（建/改 Bot 角色与换届，可自动触发）、`install-toolchain`（本安装流程，仅手动）。属于 skill，用 npx skills 安装并绑定 agent。
+**简介**：中文 Python 开发者 ClericPy 个人维护的一组编码 skills 集合，含 8 个技能：`ccccc`（规范化提交，点名唤醒）、`ppppp`（提示词调制）、`wwwww`（openspec change 全流程）、`yyyyy`（变更验收，点名唤醒）、`code-review-expert`（代码审查，点名唤醒）、`change-linter`（L1–L4 分级后置校验，点名唤醒）、`role-factory`（建/改 Bot 角色与换届，可自动触发）、`install-toolchain`（本安装流程，仅手动）。属于 skill，用 npx skills 安装并绑定 agent。
 
 > ⚠️ 两个坑：①`npx skills update` 是**更新**命令，只对已装过的技能生效，**不会首次安装**，没装过要先 `add`；②`update` 只认**技能名**，不认仓库 slug——写 `npx skills update ClericPy/coding-skills -g` 会输出 `No installed skills found matching:` 并**静默无操作**（实测退出码 0）。
 > ③个别技能 update 可能报失败，重跑一次 `add` 幂等覆盖即可，不会产生重复。
@@ -292,6 +292,8 @@ npx skills update ccccc change-linter -g -y
 4. 每条装完核对：`diff -r <仓库>/skills/<名> <已装副本>/<名>` 必须零差异（`__pycache__` 除外），并记 mtime；有差异就是没同步成功。
 5. 同步前把旧副本落系统临时目录，失败按原路径回退，回退路径写进交付块。
 6. 只碰已装副本本身，不动仓库、不改角色指令；角色指令重建另走 role-factory。
+7. 同步前先 `cp -r` 备份旧副本，把备份路径与回退路径写进汇报（含用哪条命令恢复）。
+8. `diff -r` 判等先看内容：原始差异非 0 时用 `diff -r --strip-trailing-cr` 复判，行尾差异与内容差异**分开报**，不得用行尾掩盖内容差异。
 
 技能版本只是三件事之一；全局 AGENTS 模板与已有角色更新见 role-factory 的 flow.md §15。
 

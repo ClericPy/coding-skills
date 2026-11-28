@@ -17,6 +17,8 @@ import argparse
 import importlib.util
 import io
 import re
+import shutil
+import subprocess
 import sys
 from collections import Counter
 from dataclasses import dataclass
@@ -71,6 +73,11 @@ POINTER_PATTERN = re.compile(
     r"|\]\(((?:\./)?(?:references|scripts)/[^)\s]+)\)"
 )
 BLOCK_SCALAR_MARKS = (">", "|")
+
+# 行尾：工作区统一 LF，只有 Windows 脚本保留 CRLF（cmd 解析硬要求）
+CRLF_ALLOWED_SUFFIXES = (".bat", ".cmd", ".ps1")
+GIT = shutil.which("git") or ""
+LINE_ENDING_SAMPLE = 10
 
 ERROR = "error"
 WARNING = "warning"
@@ -417,6 +424,72 @@ def check_body(skill: Skill) -> list[Problem]:
     return problems
 
 
+def _walk_files(repo_root: Path) -> list[Path]:
+    """没有 git（或不在仓库里）时的兜底：遍历目录，跳过 .git 与缓存目录。"""
+    return sorted(
+        path
+        for path in repo_root.rglob("*")
+        if path.is_file()
+        and ".git" not in path.parts
+        and "__pycache__" not in path.parts
+    )
+
+
+def tracked_files(repo_root: Path) -> list[Path]:
+    """列出应检查的文件：优先用 git 跟踪清单，不在 git 仓库里时退回遍历目录。
+
+    测试会把仓库输入拷到临时目录（没有 .git）跑校验，这个时候只看真实文件就够。
+    """
+    if not GIT:
+        return _walk_files(repo_root)
+    try:
+        # 固定 argv + 已解析的绝对路径，没有任何外部输入参与，S603 在此属误报
+        completed = subprocess.run(  # noqa: S603
+            [GIT, "-C", str(repo_root), "ls-files", "-z"],
+            capture_output=True,
+            check=True,
+        )
+    except (OSError, subprocess.CalledProcessError):
+        return _walk_files(repo_root)
+    names = completed.stdout.decode("utf-8", "replace").split("\0")
+    return [repo_root / name for name in names if name]
+
+
+def check_line_endings(repo_root: Path) -> list[Problem]:
+    """工作区文本文件必须是 LF。
+
+    只查工作区字节，不查 index：本仓 index 早就是 LF，一个 CRLF 工作区文件会让
+    `diff -r` 与安装副本出现假差异，盖住真正的内容差异。`git add --renormalize`
+    对这种情况无效（index 无需修正），正确做法是按 attributes 重写工作区。
+    """
+    offenders: list[str] = []
+    for path in tracked_files(repo_root):
+        if path.suffix.lower() in CRLF_ALLOWED_SUFFIXES:
+            continue
+        try:
+            data = path.read_bytes()
+        except OSError:
+            continue
+        if b"\x00" in data or b"\r" not in data:
+            continue
+        try:
+            offenders.append(path.relative_to(repo_root).as_posix())
+        except ValueError:
+            offenders.append(str(path))
+    if not offenders:
+        return []
+    shown = "、".join(offenders[:LINE_ENDING_SAMPLE])
+    rest = "" if len(offenders) <= LINE_ENDING_SAMPLE else f" 等 {len(offenders)} 个"
+    return [
+        Problem(
+            ERROR,
+            f"工作区行尾必须是 LF：{len(offenders)} 个文件含 CR（{shown}{rest}）；"
+            "只有 .bat / .cmd / .ps1 允许 CRLF。按 attributes 重写工作区："
+            "`git checkout-index -f -a`（`git add --renormalize` 修不了工作区）",
+        )
+    ]
+
+
 def check_skill_payload(skills_root: Path) -> list[Problem]:
     """技能目录整包分发：不得混入可执行测试与场景文件；人读的 TEST.md 允许。"""
     return [
@@ -611,6 +684,10 @@ def main(argv: list[str] | None = None) -> int:
     problems.extend(check_readme_index(repo_root, skills))
     problems.extend(check_roles_template(repo_root))
     problems.extend(check_skill_payload(skills_root))
+    # 行尾门禁只在真正的 git 工作区跑：测试会把仓库输入拷到临时目录，
+    # 那里没有「工作区」契约，按文件系统默认换行写出的副本不该判红。
+    if (repo_root / ".git").exists():
+        problems.extend(check_line_endings(repo_root))
 
     errors = [item for item in problems if item.severity == ERROR]
     warnings = [item for item in problems if item.severity == WARNING]
