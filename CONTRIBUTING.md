@@ -40,7 +40,7 @@ coding-skills/
 | `description` | 是 | 非空，≤1024 字符；缺失或超长会导致技能被丢弃 |
 | `disable-model-invocation` | 否 | 置 `true` = **仅手动调用**；置 `false` 或省略 = 除手动外**还会被模型自动触发**（`description` 里可再收窄成点名唤醒） |
 | `license` | 否 | 本仓库约定**不写**：由根 `LICENSE`（MIT）统一兜底 |
-| `compatibility` | 否 | ≤500 字符的环境要求声明（开放标准字段）。强环境依赖的技能应写，如 change-linter / wwwww |
+| `compatibility` | 否 | ≤500 字符的环境要求声明（开放标准字段）。强环境依赖的技能应写，如 change-linter / code-review-expert |
 | `argument-hint` | 否 | Claude Code 扩展：`/` 补全时的参数提示（如 `"<目标文件> [--flag]"`）；其他 harness 忽略，无害 |
 | `allowed-tools` | 否 | 开放标准字段（实验性，各 harness 支持程度不一）：预授权工具列表。官方推荐 `Bash(${CLAUDE_SKILL_DIR}/scripts/x.py *)` 让自带脚本免权限弹窗；**只给无副作用的脚本技能用** |
 | `metadata` | 否 | 目前只认 `version`（`X.Y.Z`，随技能内容改动递增）：缺失告警、格式错报错。用于判断快照式安装的副本是哪一版 |
