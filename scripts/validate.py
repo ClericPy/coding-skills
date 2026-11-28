@@ -455,6 +455,37 @@ def tracked_files(repo_root: Path) -> list[Path]:
     return [repo_root / name for name in names if name]
 
 
+def fix_line_endings(repo_root: Path) -> list[str]:
+    """就地修行尾：把含 CR 的跟踪文本文件规范成 LF，返回被改的文件（相对路径）。
+
+    规范是「先 `\r\n` → `\n`，再孤立的 `\r` → `\n`」，只动行尾字节、不改内容；
+    `.bat` / `.cmd` / `.ps1` 与含 NUL 的二进制一律跳过。这个函数是门禁报错的替代动作：
+    与其让读文案的人去试一条在本机可能无效的命令，不如让脚本自己修。
+    """
+    fixed: list[str] = []
+    for path in tracked_files(repo_root):
+        if path.suffix.lower() in CRLF_ALLOWED_SUFFIXES:
+            continue
+        try:
+            data = path.read_bytes()
+        except OSError:
+            continue
+        if b"\x00" in data:
+            continue
+        normalised = data.replace(b"\r\n", b"\n").replace(b"\r", b"\n")
+        if normalised == data:
+            continue
+        try:
+            path.write_bytes(normalised)
+        except OSError:
+            continue
+        try:
+            fixed.append(path.relative_to(repo_root).as_posix())
+        except ValueError:
+            fixed.append(str(path))
+    return fixed
+
+
 def check_line_endings(repo_root: Path) -> list[Problem]:
     """工作区文本文件必须是 LF。
 
@@ -484,8 +515,8 @@ def check_line_endings(repo_root: Path) -> list[Problem]:
         Problem(
             ERROR,
             f"工作区行尾必须是 LF：{len(offenders)} 个文件含 CR（{shown}{rest}）；"
-            "只有 .bat / .cmd / .ps1 允许 CRLF。按 attributes 重写工作区："
-            "`git checkout-index -f -a`（`git add --renormalize` 修不了工作区）",
+            "只有 .bat / .cmd / .ps1 允许 CRLF。在本仓自检里就地修："
+            "`uv run --no-project scripts/validate.py --fix-eol`",
         )
     ]
 
@@ -656,6 +687,11 @@ def _parse_args(argv: list[str] | None) -> argparse.Namespace:
     """解析命令行参数。"""
     parser = argparse.ArgumentParser(description="coding-skills 仓库自检")
     parser.add_argument("--strict", action="store_true", help="把 warning 也视为失败")
+    parser.add_argument(
+        "--fix-eol",
+        action="store_true",
+        help="先把含 CR 的跟踪文本文件就地规范成 LF（Windows 脚本与二进制不动），再照常检查",
+    )
     return parser.parse_args(argv)
 
 
@@ -687,6 +723,11 @@ def main(argv: list[str] | None = None) -> int:
     # 行尾门禁只在真正的 git 工作区跑：测试会把仓库输入拷到临时目录，
     # 那里没有「工作区」契约，按文件系统默认换行写出的副本不该判红。
     if (repo_root / ".git").exists():
+        if args.fix_eol:
+            fixed = fix_line_endings(repo_root)
+            shown = "、".join(fixed[:LINE_ENDING_SAMPLE])
+            rest = "" if len(fixed) <= LINE_ENDING_SAMPLE else f" 等 {len(fixed)} 个"
+            print(f"已修复 {len(fixed)} 个文件{('：' + shown + rest) if fixed else ''}")
         problems.extend(check_line_endings(repo_root))
 
     errors = [item for item in problems if item.severity == ERROR]

@@ -4,7 +4,7 @@ description: "按清单批量安装 / 更新 AI 技能、MCP server 与 CLI 工�
 disable-model-invocation: true
 compatibility: "需要 npx（Node.js）与网络；部分条目需要包管理器、系统权限或 API key"
 metadata:
-  version: "1.2.0"
+  version: "1.3.0"
 ---
 
 # 批量安装 AI 技能 / 插件（Skills + MCP）
@@ -292,8 +292,9 @@ npx skills update ccccc change-linter -g -y
 4. 每条装完核对：`diff -r <仓库>/skills/<名> <已装副本>/<名>` 必须零差异（`__pycache__` 除外），并记 mtime；有差异就是没同步成功。
 5. 同步前把旧副本落系统临时目录，失败按原路径回退，回退路径写进交付块。
 6. 只碰已装副本本身，不动仓库、不改角色指令；角色指令重建另走 role-factory。
-7. 同步前先 `cp -r` 备份旧副本，把备份路径与回退路径写进汇报（含用哪条命令恢复）。
+7. 副本无需本地备份：仓库与远端即备份，出问题重装即可（`npx skills add/update`），不留 `.bak`。
 8. `diff -r` 判等先看内容：原始差异非 0 时用 `diff -r --strip-trailing-cr` 复判，行尾差异与内容差异**分开报**，不得用行尾掩盖内容差异。
+9. 仓库里**已删除**的技能，同步时一并删本地副本：`~/.agents/skills/<name>/` 与其它 harness 的 skills 目录（如 `~/.zcode/skills/<name>/`），并清掉 `npx skills` 台账里的对应条目；同步后做「台账 / 目录 / 仓库 skills 目录」三方对账，孤儿目录与孤儿条目都算未完成。
 
 技能版本只是三件事之一；全局 AGENTS 模板与已有角色更新见 role-factory 的 flow.md §15。
 

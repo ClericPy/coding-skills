@@ -807,6 +807,39 @@ class ValidateCliTest(CliTestCase):
         self.assertIn("notes.md", problems[0].message)
         self.assertNotIn("run.bat", problems[0].message)
 
+    def make_git_dir(self) -> Path:
+        """建一个最小 git 仓库目录（行尾门禁只在有 .git 的目录生效）。"""
+        root = self.tmp / f"git-{self._testMethodName}"
+        root.mkdir()
+        subprocess.run([GIT, "init", "-q", str(root)], check=True)  # noqa: S603
+        return root
+
+    def git_add_all(self, root: Path) -> None:
+        """把临时目录的文件纳入跟踪清单（`tracked_files` 靠 `git ls-files` 取清单）。"""
+        subprocess.run([GIT, "-C", str(root), "add", "-A"], check=True)  # noqa: S603
+
+    def test_fix_eol_rewrites_crlf_text(self) -> None:
+        """`--fix-eol` 就地修好行尾：CRLF 的文本文件变 LF，随后检查 0 error。"""
+        root = self.make_git_dir()
+        note = root / "notes.md"
+        note.write_bytes(b"a\r\nb\r\n")
+        self.git_add_all(root)
+        module = load_validate()
+        self.assertEqual(module.fix_line_endings(root), ["notes.md"])
+        self.assertEqual(note.read_bytes(), b"a\nb\n")
+        self.assertEqual(module.check_line_endings(root), [])
+
+    def test_fix_eol_leaves_windows_scripts(self) -> None:
+        """`.bat` 必须保留 CRLF：修复不能碰它，也不能报错。"""
+        root = self.make_git_dir()
+        bat = root / "run.bat"
+        bat.write_bytes(b"@echo off\r\n")
+        self.git_add_all(root)
+        module = load_validate()
+        self.assertEqual(module.fix_line_endings(root), [])
+        self.assertEqual(bat.read_bytes(), b"@echo off\r\n")
+        self.assertEqual(module.check_line_endings(root), [])
+
     def test_repository_worktree_has_no_crlf(self) -> None:
         """本仓自身的行尾门禁也是干净的：这条失败就说明工作区被写回了 CRLF。"""
         code, out = self.run_cli(VALIDATE, REPO_ROOT, "--strict")
