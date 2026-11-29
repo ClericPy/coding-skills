@@ -20,7 +20,7 @@ REPO_ROOT = SKILL_DIR.parents[1]
 ROLES_DIR = SKILL_DIR / "references" / "roles"
 TARGET = REPO_ROOT / "TEMPLATE-roles.md"
 
-ROLE_ORDER = ("总管", "专家", "DevOps", "QA", "助理", "BotBuilder")
+ROLE_ORDER = ("总管", "Leader", "DevOps", "QA", "助理", "BotBuilder")
 ROLE_MAX = 2000
 FLOW_PATH = SKILL_DIR / "references" / "flow.md"
 
@@ -32,7 +32,7 @@ HEADER = (
 
 PREAMBLE = (
     "角色：总管 + 助理 + BotBuilder 默认建（通用分组）；"
-    "用户指明项目时追加 专家 / DevOps / QA（项目分组）。"
+    "用户指明项目时追加 Leader / DevOps / QA（项目分组）。"
 )
 
 # description 的固定中段：指向工作区指令文件，规则内容本身不进 description

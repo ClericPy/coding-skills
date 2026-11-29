@@ -1,13 +1,13 @@
 ---
 name: role-factory
-description: "创建或修改 Bot / Agent、按分组造一套角色、搭开发团队、按模板生成角色指令，或给某个 Bot 换届 / 复活 / 重生 / 转生 / 焕新 / 换代 / 重刷 / 交接换代，或看会话大小 / 看谁卡了 / 该不该换届时使用：先按 backend 列出现有角色查重，再备份旧指令、按项目裁剪、给模型与分组建议，产出可直接粘贴的 instructions、initialMessage（如 backend 要求）与角色绑定清单（带来源行）。默认通用，Openbot / DSH 按 backend 引用。仅用于角色分工；不要为代码审查、功能实现、跑测试或一般问答加载。"
+description: "创建或修改 Bot / Agent、按分组造一套角色、搭开发团队、按模板生成角色指令，或给某个 Bot 换届 / 复活 / 重生 / 转生 / 焕新 / 换代 / 重刷 / 交接换代，或看会话大小 / 看谁卡了 / 该不该换届时使用：先按 backend 列出现有角色查重，再备份旧指令、按项目裁剪、给模型与分组建议，产出可直接粘贴的 instructions、initialMessage（如 backend 要求）与角色绑定清单（带来源行）。默认通用，Openbot / DSH / Multica 按 backend 引用。仅用于角色分工；不要为代码审查、功能实现、跑测试或一般问答加载。"
 metadata:
-  version: "1.13.0"
+  version: "1.15.0"
 ---
 
 # 角色工厂（role-factory）
 
-把「建 Bot / 改角色 / 搭团队」变成可复核的四步：查重 → 备份 → 裁剪 → 交付。交付物 = instructions + initialMessage（如 backend 要求）+ 角色绑定清单 + 分步调用清单；建/改由有权限的调用方执行。默认 backend 是 generic；用户明确说 Openbot 才读 `references/backends/openbot.md`，DSH legacy 读 `references/backends/dsh.md`。
+把「建 Bot / 改角色 / 搭团队」变成可复核的四步：查重 → 备份 → 裁剪 → 交付。交付物 = instructions + initialMessage（如 backend 要求）+ 角色绑定清单 + 分步调用清单；建/改由有权限的调用方执行。默认 backend 是 generic；用户明确说 Openbot 才读 `references/backends/openbot.md`，DSH legacy 读 `references/backends/dsh.md`，Multica 读 `references/backends/multica.md`。
 
 ## 何时用
 
@@ -24,7 +24,7 @@ metadata:
 ## 权力边界
 
 - 只有具备建/改权限的调用方能 create / update；本技能只出参数与绑定清单，不调用这两个动作。
-- 不替用户决定用哪个模型、要不要覆盖、要不要加自定义角色：给建议并标【推荐】，等用户点头。**默认集合是例外**：总管 + 助理 + BotBuilder（指明项目再加 专家 / DevOps / QA）由本技能规定，不再问「建几个」，也不再问「建不建助理 / BB」。
+- 不替用户决定用哪个模型、要不要覆盖、要不要加自定义角色：给建议并标【推荐】，等用户点头。**默认集合是例外**：总管 + 助理 + BotBuilder（指明项目再加 Leader / DevOps / QA）由本技能规定，不再问「建几个」，也不再问「建不建助理 / BB」。
 - 覆盖旧 instructions 不可逆：先备份、先说明「会替换全部指令」、拿到确认才动。
 
 ## 建序（0）
@@ -47,31 +47,33 @@ metadata:
 
 ## 分工设计
 
-三层：**动脑**（Spec 与方案）→ **动手**（实现并自证）→ **验收**（独立挑刺）。总管做路由与核证据；专家 / DevOps / QA / 助理是各层的实例。BotBuilder 不在分层内，只在建角色、换届、软删除与体检时用。
+三层：**动脑**（Spec 与方案）→ **动手**（实现并自证）→ **验收**（独立挑刺）。总管做路由与核证据；Leader / DevOps / QA / 助理是各层的实例。BotBuilder 不在分层内，只在建角色、换届、软删除与体检时用。
 
-**单一写入者**：只有 DevOps 改代码与写入——产品代码、提交、现网操作；专家与 QA 只读，发现要改就交棒 DevOps，自己不动手；三类例外各自只写自己的产物、落在指定目录、不改已跟踪代码：专家写 Spec 与评审记录（`notes/designs/`）、QA 写审查块（系统临时目录）、助理写一次性小批脚本（系统临时目录，用完即删）。
+**项目内只对接一人**：总管把开发需求交给该项目的 Leader，由 Leader 调度 DevOps / QA 并收结论，总管不再逐条派开发单，上下文不跟着项目细节膨胀；跨项目契约、范围变更、需用户拍板仍回总管。
+
+**单一写入者**：只有 DevOps 改代码与写入——产品代码、提交、现网操作；Leader 与 QA 只读，发现要改就交棒 DevOps，自己不动手；三类例外各自只写自己的产物、落在指定目录、不改已跟踪代码：Leader 写 Spec 与评审记录（`notes/designs/`）、QA 写审查块（系统临时目录）、助理写一次性小批脚本（系统临时目录，用完即删）。
 
 层内按 `references/flow.md` §14「需求开发闭环」推进：需求澄清 → 需求评审 → 方案设计 → 架构分析 → 实现 → 验收 → 修复 → 回归验证。
 
-**默认集合**：总管 + 助理 + BotBuilder 一次建齐；用户指明某个工作目录 / 项目要开发团队时，再追加 专家 + DevOps + QA。少建的那半边没有落点，用户还得回来补。
+**默认集合**：总管 + 助理 + BotBuilder 一次建齐；用户指明某个工作目录 / 项目要开发团队时，再追加 Leader + DevOps + QA。少建的那半边没有落点，用户还得回来补。
 
-隔离：共用决策对象，隔离执行对象——开发与评审按项目 / 仓库隔离，专家默认也按项目；只有跨项目契约（字段改名、新增字段、枚举变化、接口语义）才由总管拉各项目专家对齐，并指定一人主笔。
+隔离：共用决策对象，隔离执行对象——上下文按任务 / issue 隔离，同一批角色可跨项目复用，不必每个项目各造一套；只有需要按项目裁剪指令（同一角色在不同项目要不同提示词）时才复制独立副本。跨项目契约（字段改名、新增字段、枚举变化、接口语义）由总管拉各项目 Leader 对齐，并指定一人主笔。
 
 推荐组合：
 
 - **默认**：总管 + 助理 + BotBuilder，落「通用」分组。
-- **加开发团队**：用户指明项目 → 再加 专家 + DevOps + QA，落该项目分组。
-- **多项目并行**：每个项目各一套（专家 / DevOps / QA），隔离优先。
-- **大项目**才把专家拆成「需求」与「方案评审」两个 Bot；人手不足时一个 Bot 兼两个视角。
+- **加开发团队**：用户指明项目 → 再加 Leader + DevOps + QA；三人默认是通用身、跨项目复用，项目内用 squad / 分组把他们绑成团队，Leader 是该项目的唯一对接人，总管只对接它。
+- **多项目并行**：默认仍复用同一套 Leader / DevOps / QA；只有需要按项目差异化指令时才为该项目复制独立副本（`<project>-<Role>`）。
+- **大项目**才把 Leader 拆成「需求」与「方案评审」两个 Bot；人手不足时一个 Bot 兼两个视角。
 
-命名：`name` 分两组——「通用」分组角色（`总管` / `助理` / `BotBuilder`）只写 `<Role>`，不带项目前缀；项目角色写 `<project>-<Role>`，`<project>` 取该角色的分组名（小写 kebab）。大小写敏感，`Role` 默认用六名定稿，新增角色先由用户拍板定名并定它属通用还是项目，再加入白名单。`title` 负责显示（`<Role> · <section>`：通用角色取「通用」、项目角色取项目名）。退休名：通用 `retired-<Role>`、项目 `retired-<project>-<Role>`。不匹配就报错并给合规候选，不自动改名；用户坚持自定义名时需显式确认并记录。
+命名：通用角色一律裸名——`总管` / `Leader` / `DevOps` / `QA` / `助理` / `BotBuilder`，不加项目前缀、不加括号或任何后缀。`<project>-<Role>` 只用于为该角色复制的项目级独立副本，`<project>` 取副本所属分组名（小写 kebab）；没有复制副本就不要加前缀。大小写敏感，`Role` 默认用六名定稿，新增角色先由用户拍板定名并定它属通用还是项目，再加入白名单。`title` 负责显示（`<Role> · <section>`：通用角色取「通用」、项目副本取项目名）。退休名：通用 `retired-<Role>`、项目副本 `retired-<project>-<Role>`。不匹配就报错并给合规候选，不自动改名；用户坚持自定义名时需显式确认并记录。
 
-分组与语言：`section` 三种取值——通用角色（总管 / 助理 / BotBuilder）落「通用」，项目开发团队落 `<project>`，退休身落「待下线」；分组名与 `title` 同源，随对话语言翻译（中文「通用」/ 英文 `General`），`QA` / `DevOps` / `BotBuilder` 与 project 名、路径命令不译。白名单见 `references/flow.md` §0。
+分组与语言：`section` 三种取值——通用角色（含 Leader / DevOps / QA）落「通用」，项目副本落 `<project>`，退休身落「待下线」；分组名与 `title` 同源，随对话语言翻译（中文「通用」/ 英文 `General`），`QA` / `DevOps` / `BotBuilder` 与 project 名、路径命令不译。白名单见 `references/flow.md` §0。
 
 ## 角色清单
 
 - **总管**：接单、分派、核证据、收结论、汇总；不写代码，不做验收。
-- **专家**：问清需求 → 定方案与选型 → 开工前评审（需求与架构合一）；不接 `code-review-expert` 深审与 `yyyyy` 验收，只接有 Spec 的契约一致性复审。
+- **Leader**：问清需求 → 定方案与选型 → 开工前评审，并调度本项目的 DevOps / QA；总管只对接这一人。不接 `code-review-expert` 深审与 `yyyyy` 验收，只接有 Spec 的契约一致性复审。
 - **DevOps**：实现、修 Bug、自配环境与门禁。
 - **QA**：独立审查、对抗挑刺，只审不改；`code-review-expert`（提交前深审）与 `yyyyy`（验收闸门）归 QA。
 - **助理**：总管的下延之手，也接用户直派的非开发杂活；默认建，随项目扩展。
@@ -97,5 +99,6 @@ metadata:
 - 九层字段与前置条件契约 → `references/binding.md`
 - 默认通用 backend 的缺口口径 → `references/backends/default.md`
 - Openbot 工具与限制 → `references/backends/openbot.md`
+- Multica 工具与限制（无 title / section、description ≤255、squad 路由 Leader）→ `references/backends/multica.md`
 - DSH legacy 工具与路径 → `references/backends/dsh.md`
-- 六份角色原文 → `references/roles/总管.md`、`references/roles/专家.md`、`references/roles/DevOps.md`、`references/roles/QA.md`、`references/roles/助理.md`、`references/roles/BotBuilder.md`；改角色内容只改这些文件，再跑 `scripts/build_roles.py` 重新生成根目录 `TEMPLATE-roles.md`。
+- 六份角色原文 → `references/roles/总管.md`、`references/roles/Leader.md`、`references/roles/DevOps.md`、`references/roles/QA.md`、`references/roles/助理.md`、`references/roles/BotBuilder.md`；改角色内容只改这些文件，再跑 `scripts/build_roles.py` 重新生成根目录 `TEMPLATE-roles.md`。
