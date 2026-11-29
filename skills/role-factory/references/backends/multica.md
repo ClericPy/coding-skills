@@ -23,6 +23,32 @@
 - 派活：`multica issue create --title ... --assignee <project> --project <project-id>`（指给 squad 时平台路由到 `leader_id`）；leader 内部再 `--assignee DevOps` / `QA` 派子 issue，名称照抄 agent 实际名（副本才带项目前缀）。
 - 总管不直接派 DevOps / QA 的开发单；Leader 不可用时才直派，并在 issue 里写明原因。
 
+## 建单粒度：改描述 / 评论 mention / 建子任务 / 建顶层单
+
+四个动作的判据（业界工作项类型 Epic / Feature / Story / Sub-task）与抑制增殖四条在 `references/roles/Leader.md` 的「拆单与抑制增殖」，总管的派活边界在 `references/roles/总管.md` 的「接单与派活」，本节只写平台写法。动作归属：总管只起一次 `issue create --assignee <Leader>`（用户故事单），改描述、建子任务、建顶层单只有 Leader 起。
+
+| 动作 | 命令 | 边界 |
+| --- | --- | --- |
+| 改描述 | `multica issue edit-description <id> --old <text> --new <text>`（多行走 `--old-file` / `--new-file`，全部替换加 `--replace-all`）；整篇重写用 `multica issue update <id> --description-file <f> --description-base-revision <N>`，`N` 取 `multica issue get` 的 `description_revision` | 单子本身不变，只改验收口径 / 边界 / 待决；不必新建单。`--description-file` 的路径须在当前工作目录内，目录外要带 `--allow-external-file`；base revision 只在「开启在线描述编辑且本次不改其它字段（也不带 `--attachment`）」时才做合并，否则描述被别人改过就整篇拒——撞车时重读再改，不整篇覆盖 |
+| 评论 mention 派单内活 | [@X](mention://agent/<uuid>) + 一句任务（拥有 / 完成定义 / 验收人） | 不新建 issue、不改状态、不产生独立验收物 |
+| 建子任务 | `multica issue create --parent <父单> --status todo --assignee <名>` | 父单只汇总不实现；`--stage N` 表达先后，并列同档不加 stage |
+| 建顶层单 | `multica issue create --title ... --assignee <名> --project <id>` | 建前跑 `[[grill-me]]` 把 DoR 五项问穿（口径在 `references/roles/Leader.md`）；`done` 留给人类 |
+| 重复单清理 | `multica issue status <id> cancelled --duplicate-of <原单>` | 已经重复建出来的，关掉其中一张并指回保留的那张；效果：原单的关联列表里会出现这张重复单，而 plain cancel 不留关联（`--duplicate-of` 只挂在被关闭的那一张上） |
+
+- **在评论里，mention 是唯一触发方式**：`[@X](mention://agent/<uuid>)` 才会给该 agent 起新 run；纯文本 `@名`、代码块或行内代码里的链接都不触发，要派活就写在正文里，别包进反引号。另两种起 run 的途径是 `issue assign`（改归属）与 `issue status` 推到 `todo`；但**建单时自带的 assignee 不触发执行**（实测：TASK-14 建单即带 assignee 与 `todo`，13 分钟无 run），派活别只依赖建单参数，要显式点名或改归属。
+- `edit-description` 没有 `--description-base-revision` 这个参数：防覆盖靠它只替换命中的那段文本，改的是**当前描述**；整篇替换才走 `issue update --description-file`，带上 base revision 防覆盖别人刚改的内容。
+- **comment 优于建单的平台依据**：同一张单的 follow-up 续用原有会话与上下文，新单从空上下文重新开始——连续性本身就是成本，所以默认不建单（三条举证与反例在 `references/roles/Leader.md` 的「拆单与抑制增殖」）。
+- `--stage N` 表达先后：后序 stage 要等前序全部进入 `done` / closed 才起；并列同档不加 stage。`done` 留给人类。
+
+### 派活载体：用户故事单 → 就地改写成需求 → 子任务
+
+总管和 Leader 写的是同一张单的两次改写，不是两张单：
+
+1. 总管 `multica issue create --title <用户故事> --assignee <Leader> --project <id>`：正文四要素（角色 / 目标 / 价值 / 我的验收线索），不写实现方案、不写验收判据。这张单就是派活载体，不另设转用单。
+2. Leader `multica issue get <id>` 取 `description_revision`，跑 `[[grill-me]]` 澄清后就地改写这张单：`multica issue update <id> --description-file <f> --description-base-revision <N>`（`N` 即上一步的值）；不新建第二张同义单。文件路径须在当前工作目录内，存到目录外要加 `--allow-external-file`；base revision 的合并只在「在线描述编辑已开且本次不改其它字段（也不带 `--attachment`）」时生效，否则描述被别人改过就整篇拒——撞车重读再改，不整篇覆盖。
+3. 需要拆时子任务 `multica issue create --parent <这张单> --status todo --assignee <名>`，父单只汇总不实现；`--stage N` 表达先后，并列同档不加。
+4. 描述分歧以 Leader 的版本为准（需求 owner），总管在评论里只补事实；两级同时改描述靠 base revision 撞车，冲突时后者重读再改，不整篇覆盖。
+
 ## 工具映射
 
 | 动作 | 命令 | 备注 |
@@ -35,9 +61,79 @@
 | 分组 | `multica squad create --name <p> --leader <agent>`；`squad member add <sid> --member-id <id> --type agent --role <文本>`；`squad update <sid> --handoff-mode leader --instructions <文本>` | 没有 section 工具，squad 就是分组 |
 | 绑技能 | `multica agent skills add <agent-id> --skill-ids <id>`；`multica skill list/import/refresh` | `create` 不收技能，必须分两步 |
 | MCP / 环境变量 | `multica agent mcp ...` / `multica agent env set ...` | 密钥走 `--*-stdin` / `--*-file` |
-| 派活 | `multica issue create ... --assignee <name-or-id>` | `--status todo` 会立刻起 run |
+| 派活 | `multica issue create ... --assignee <name-or-id>` | 建单时带的 assignee 不保证起 run（实测：TASK-14 带 assignee + status `todo`，13 分钟无 run）；要起 run 用评论 mention 或 `issue assign` 改归属 |
 | 运行历史 / 用量 | `multica agent tasks <id>`；`multica runtime usage` / `runtime activity` | 单会话上下文体积没有接口 |
 | runtime 列表 | `multica runtime list` | `runtime get` 不接受 `--output`（实测报 `unknown flag`） |
+
+## 等待与提醒（wakeup）
+
+提醒只挑**平台自己判得了的事实**，不挑「对方会去翻状态」。两条实测背景：本仓两次静默（TASK-1 / TASK-5 下游跑完停在 `in_progress`；TASK-10 的 QA PASS 已落评论、单子仍是 `in_progress`）都因为规则等的是 `--until-status in_review`——状态位是看板记录，不是完成信号。另两条实测：建单时带的 assignee 不保证起 run（TASK-14 16:00 建单带 assignee、status `todo`，16:13 前无任何 run）；同一 agent 一次只跑一轮，后来的任务停在 `waiting_local_directory` 排队（与 runtime 并发上限无关，本环境 `max_concurrent_tasks` 为 null）。
+
+### 四种事实源
+
+| 等的是什么 | 用什么 | 备注 |
+| --- | --- | --- |
+| 下游那一步跑完没有 | `--event task.completed,task.failed,task.cancelled --filter-agent-id <下游 agent id>`；只等一轮用 `--task-id <run id>` | 三种终态一起订阅，只订 completed 会让失败静默 |
+| 代码是否可发 | `--until-pr checks` / `--until-pr merged` / `--until-pr conflicts` | 只认已关联的 PR；GitHub only（`conflicts`） |
+| 成员什么时候回话 | `--event comment.created --filter-actor-type member --filter-actor-id <用户 id>` | 等 agent 回话则 `--filter-actor-type agent` |
+| 子单收口 | `--until-children-done`，`--stage N` 限定到第 N 档 | 只在父单汇总时用；它要 `done`，`done` 是人关的，不当单步提醒 |
+
+**不用 `--until-status in_review` 等下游交付**：那是「对方会翻状态」的假设，两次事故都出在这里。判「提醒失效」的判据是「对方 run 已终态而等待方没醒」，不是「单子没翻状态」。
+
+### 交付即回传优先，等待只做兜底
+
+成员干完就地 mention 等待方 / 下一责任方（`[@名字](mention://agent/<目标 id>)`，id 从 `agent list` 取；谁收这份交付就 mention 谁，交 QA 就点名 QA），一句话写清状态与下一步接手人：mention 当场起一次 run，秒级，且不依赖任何人轮询。等待规则只用于两种情形——要等的事不会有人主动回传，或交付迟迟不来要有超时兜底。**不建 `--kind every` / `--cron` 的周期轮询**：每个周期烧一次 run，与「事实到即醒」重复。
+
+### 交付三件事（缺一件等于没交付）
+
+1. **改状态**：自己做完 → `in_review`；交给下游 → 状态保持 `in_progress`，评论里写明承接人（改归属也要留评论）；阻塞 → `blocked`，评论写明卡在什么上、下一步等谁。做完不改状态，单子就留在别人以为「还在做」的地方。
+2. **写证据**：交付评论写清改了什么、验证命令与输出、未验证与风险。
+3. **通知下一责任方**：评论里带 `mention://agent/<下一责任方 id>`。mention 当场起 run；**只改状态不会叫人**（建单时带的 assignee 实测也不触发，见本节开头）。
+
+### 状态语义
+
+`in_review` = 给验收人看的「等我判」信号；`done` 由人关，agent 不自己关；`cancelled` 是终态；`todo` / `backlog` 是排期位，不构成完成或失败信号。实测未见自动同步父单（TASK-13 挂着子单 TASK-14 已交付仍是 `in_progress`），要由协调者手动改。
+
+### 命令原文（挂在被派活的那张单上）
+
+```bash
+# 等下游这一轮跑完；到期还没等到就醒一次自检
+multica issue wakeup create <issue-id> \
+  --event task.completed,task.failed,task.cancelled \
+  --filter-agent-id <下游 agent id> \
+  --expires-in 2h --on-timeout wake \
+  --instruction-file <指令文件>
+
+# 等另一个单收口（条件规则，实测同样接受 --expires-in / --on-timeout wake）
+multica issue wakeup create <issue-id> \
+  --until-issue <前置单 id> --until-issue-state ended \
+  --expires-in 72h --on-timeout wake \
+  --instruction-file <指令文件>
+```
+
+- 目标 agent 默认是当前认证身份，要叫醒别人加 `--agent-id <id>`。
+- 有效期按等待类型给：单轮派活 2h、连续修复轮 4h（实测单轮 6–10 分钟，2h 约 12 倍余量）。没有有效期的规则等于无限期静默；`--on-timeout wake` 让它在到期时醒一次自检，而不是静默结束。
+- 条件规则的有效期与超时已实测（16:41 探针，规则已删）：`--until-issue <单> --until-issue-state ended --expires-in 1h --on-timeout end` 建成功，回读 `expires_at` = T+1h、`on_timeout=end`；把 `end` 换成 `wake` 即到期唤醒自检。
+- 边界：`--until-issue` 不能指向规则自己所在的那张单，会报 `watch another issue, not this one`（QA 16:46 探针撞到）。
+- 中文指令走 `--instruction-file`，不内联。
+
+### 顺序：先挂规则再派活
+
+`--filter-agent-id` **按 agent 过滤时不回放历史事件**，下游 run 已经开始才挂就永远等不到；只等某一轮就挂 `--task-id <run id>`，它在注册时补查该 run 的终态。顺序固定为：
+
+1. `wakeup create` 挂在**下游被派活的那张单**上（事件只看注册的单）；
+2. `multica issue wakeup list <issue-id> --output json` 回读，核对 `issue_id` / `filter_agent_id` / `expires_at` / `on_timeout` / `last_error`；
+3. 再 mention 或改归属起 run。
+
+### 唤醒指令写四要素
+
+被唤醒的 run 只看指令，不会自己推理上下文。指令文件固定四行：读哪张单的哪条交付 → 判什么（Spec 段名或判定项）→ 结论写到**用户在看的哪张单**（通常是派活的父单 / 用户故事单）→ 收口即 `wakeup delete`。要用户拍板才在评论里带 `mention://member/<用户 id>`，平时不 mention，免得多烧一个 run。
+
+### 清理
+
+- 一目标一规则：挂前先 `wakeup list` 查重——同一目标挂两条会双醒（TASK-10 在 15:43 与 15:45 等同一件事就挂了两条）。
+- 目标达成或派单作废即 `multica issue wakeup delete <规则 id>`。单子进 `done` 时关联规则是否自动禁用**未复核**，别当保障：交付前一律 `wakeup list` 回读，残条目手动删。
+- 连续规则默认 `max_fires` 20，`fire_count` 在 `wakeup list` 里可查：>0 说明已经醒过，别再当「没发生」。
 
 ## 字段与限制（实测 + 平台口径）
 
