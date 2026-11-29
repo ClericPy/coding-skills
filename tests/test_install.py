@@ -22,14 +22,45 @@ SKILLS_DIR = REPO_ROOT / "skills"
 NPX = shutil.which("npx") or ""
 GIT = shutil.which("git") or ""
 
-# 以磁盘为准：技能目录增减时用例自动跟随，不再手工同步清单
-ALL_SKILLS = tuple(path.parent.name for path in sorted(SKILLS_DIR.glob("*/SKILL.md")))
+CLI_TIMEOUT_SECONDS = 240
+
+
+def _tracked_skill_names() -> tuple[str, ...]:
+    """仓库跟踪的 skills/ 子目录名。
+
+    运行时注入的未跟踪目录（如工作副本里的 `.pi/skills/`）不属于仓库技能源，
+    拿整个工作副本当安装源会让 `npx skills add` 装出额外技能。
+    """
+    if not GIT:
+        return ()
+    proc = subprocess.run(  # noqa: S603
+        [GIT, "ls-files", "-z", "--", "skills"],
+        cwd=str(REPO_ROOT),
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        timeout=CLI_TIMEOUT_SECONDS,
+        check=False,
+    )
+    if proc.returncode != 0:
+        return ()
+    names = {
+        Path(entry).parts[1]
+        for entry in proc.stdout.split("\0")
+        if entry and len(Path(entry).parts) > 2
+    }
+    return tuple(sorted(name for name in names if (SKILLS_DIR / name).is_dir()))
+
+
+# 以跟踪清单为准：技能目录增减时用例自动跟随，不再手工同步清单
+ALL_SKILLS = _tracked_skill_names() or tuple(
+    path.parent.name for path in sorted(SKILLS_DIR.glob("*/SKILL.md"))
+)
 
 # 安装目标 harness：用一个 CLI 认的 agent 键做黑盒回归，落点即该 agent 自己的 skills 目录
 AGENT = "claude-code"
 AGENT_DIR = ".claude"
-
-CLI_TIMEOUT_SECONDS = 240
 
 
 def _skills_cli_available() -> bool:
@@ -55,10 +86,22 @@ def _skills_cli_available() -> bool:
 class InstallCliTest(unittest.TestCase):
     """`npx skills add` 的安装行为回归。"""
 
+    source: Path
+
     @classmethod
     def setUpClass(cls) -> None:
         if not _skills_cli_available():
             raise unittest.SkipTest("skills CLI 不可用（缺 npx 或离线），跳过安装测试")
+        # 安装源只放仓库跟踪的技能目录，工作副本里的其他内容（`.pi/skills/` 等）不参与
+        cls.source = Path(tempfile.mkdtemp(prefix="coding-skills-source-"))
+        cls.addClassCleanup(lambda: shutil.rmtree(cls.source, ignore_errors=True))
+        (cls.source / "skills").mkdir()
+        for name in ALL_SKILLS:
+            shutil.copytree(
+                SKILLS_DIR / name,
+                cls.source / "skills" / name,
+                ignore=shutil.ignore_patterns("__pycache__", "*.pyc"),
+            )
 
     def setUp(self) -> None:
         self.tmp = Path(tempfile.mkdtemp(prefix="coding-skills-install-"))
@@ -89,11 +132,11 @@ class InstallCliTest(unittest.TestCase):
         return proc.returncode, proc.stdout + proc.stderr
 
     def add(self, cwd: Path, *args: str) -> tuple[int, str]:
-        """从本仓库安装技能。"""
-        return self.skills_cli(cwd, "add", str(REPO_ROOT), *args, "-y")
+        """从临时源目录（只含跟踪的技能目录）安装技能。"""
+        return self.skills_cli(cwd, "add", str(self.source), *args, "-y")
 
     def test_list_reports_all_skills(self) -> None:
-        code, out = self.skills_cli(self.tmp, "add", str(REPO_ROOT), "--list")
+        code, out = self.skills_cli(self.tmp, "add", str(self.source), "--list")
         self.assertEqual(code, 0, out)
         for name in ALL_SKILLS:
             self.assertIn(name, out, f"--list 未列出 {name}")
