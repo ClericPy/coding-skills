@@ -225,7 +225,12 @@ skills-lock.json
 .agents/
 .claude/
 
+# Multica 运行时产物（平台注入的 brief、项目资源与 .pi/skills 副本，不是仓库内容）
+.multica/
 .pi/
+/AGENTS.md
+/description.md
+/attachments/
 
 # 跨平台系统垃圾文件
 .DS_Store
