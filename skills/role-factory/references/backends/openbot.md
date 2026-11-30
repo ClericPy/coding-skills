@@ -24,6 +24,12 @@
 | 接力 / 等待 | `connect_routine_agents` / `await_event` |
 | 交付 | `attach_files_to_response` / `organize_library` / `publish_site` / `html_render` / `capture_screen` / `recording_start` / `generate_image` / `generate_video` / `crm_*` |
 
+## 载体与收口（落在工具上）
+
+- 载体 = `start_task` 起的任务会话：brief 一次写全（拥有 / 禁改 / 计划 / 预算 / 只读清单 / 完成定义 / 验收人实名），交付时用 `attach_files_to_response` 附证据。
+- 收口 = 该任务回传的 task report（结论 + 证据）或 `close_task`；只回一句「做完了」不算收口。
+- 同一目标不并行两个 run：一个目标一个任务会话，后续增量用 `message_task`，不开第二个 `start_task`。
+
 ## 建角色分步
 
 1. `create_agent(name, description, initialMessage, title?, avatarSeed?, avatarHue?, provider?, model?, reasoningEffort?)` → 记下返回的 `id`。

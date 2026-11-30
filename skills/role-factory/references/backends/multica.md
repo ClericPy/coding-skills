@@ -25,7 +25,15 @@
 
 ## 建单粒度：改描述 / 评论 mention / 建子任务 / 建顶层单
 
-四个动作的判据（业界工作项类型 Epic / Feature / Story / Sub-task）与抑制增殖四条在 `references/roles/Leader.md` 的「拆单与抑制增殖」，总管的派活边界在 `references/roles/总管.md` 的「接单与派活」，本节只写平台写法。动作归属：总管只起一次 `issue create --assignee <Leader>`（用户故事单），改描述、建子任务、建顶层单只有 Leader 起。
+四个动作的判据（业界工作项类型 Epic / Feature / Story / Sub-task）与抑制增殖四条在 `references/roles/Leader.md` 的「拆单与抑制增殖」，总管的派活边界在 `references/roles/总管.md` 的「接单与派活」，本节只写平台写法。三个通用判断（载体 / 收口判定 / 派活回传）的判据在 `references/flow.md` 第 11.1 节「载体契约」，本节只写 Multica 的落点：
+
+| 通用概念 | Multica 落点 |
+| --- | --- |
+| 载体 | `issue` 实体：编号 + 标题 + 描述（`description_revision` 防覆盖），链接可跨单引用；一次交接 = 一张单 |
+| 收口判定 | `status` 取值 `backlog` / `todo` / `in_progress` / `in_review` / `done` / `cancelled`（语义见本文件「状态语义」）；改状态只是看板记录，证据是评论里的交付三件事 |
+| 派活 / 回传 | `--assignee <名>` 指人（squad 时路由到 `leader_id`）；评论里 `[@X](mention://agent/<uuid>)` 起 run（wakeup）；回传 = 评论 + 附件。
+
+动作归属：总管只起一次 `issue create --assignee <Leader>`（用户故事单），改描述、建子任务、建顶层单只有 Leader 起。
 
 | 动作 | 命令 | 边界 |
 | --- | --- | --- |
@@ -39,6 +47,13 @@
 - `edit-description` 没有 `--description-base-revision` 这个参数：防覆盖靠它只替换命中的那段文本，改的是**当前描述**；整篇替换才走 `issue update --description-file`，带上 base revision 防覆盖别人刚改的内容。
 - **comment 优于建单的平台依据**：同一张单的 follow-up 续用原有会话与上下文，新单从空上下文重新开始——连续性本身就是成本，所以默认不建单（三条举证与反例在 `references/roles/Leader.md` 的「拆单与抑制增殖」）。
 - `--stage N` 表达先后：后序 stage 要等前序全部进入 `done` / closed 才起；并列同档不加 stage。`done` 留给人类。
+
+### 层级：顶层单与子任务
+
+- 判法：能从属于某张未关父单、且自己可独立验收 → 子任务 `multica issue create --parent <父单> --status todo --assignee <名>`，父单只汇总不实现；不属于任何未关父单，或跨仓 / 跨 owner / 改对外契约 / 不可逆 / 对外发布 → 顶层单 `multica issue create --title ... --assignee <名> --project <id>`（不带 `--parent`）。判不出层级先问清，别建。
+- 上限 2 层：子任务下再挂子任务就是第 3 层，一出现说明父目标切错，回父单重切，不继续下钻。
+- 建顶层单前的机械自检：先列未关单（`multica issue list`，子命令与过滤参数以 `--help` 为准，未核对），去掉带父单的那些；同目标域里还有未关顶层单就禁止新建，把请求挂进去（建子任务或落评论），正文写一句「现有未关顶层单是哪几张、为什么都不承接」。
+- 新建后把链接回填到上一张单的评论里（`multica issue comment` 写法见「等待与提醒」节），后来者一次读全。
 
 ### 派活载体：用户故事单 → 就地改写成需求 → 子任务
 
@@ -92,7 +107,7 @@
 
 ### 状态语义
 
-`in_review` = 给验收人看的「等我判」信号；`done` 由人关，agent 不自己关；`cancelled` 是终态；`todo` / `backlog` 是排期位，不构成完成或失败信号。实测未见自动同步父单（TASK-13 挂着子单 TASK-14 已交付仍是 `in_progress`），要由协调者手动改。
+`in_review` = 给验收人看的「等我判」信号；`done` 由人关，agent 不自己关；`cancelled` 是终态；`todo` / `backlog` 是排期位，不构成完成或失败信号；`in_progress` = 起 run 后到交付前的工作位。父单不会自动随之变化，要由协调者手动改（TASK-13 挂着 TASK-14，后者已交付，TASK-13 仍是 `in_progress`）。
 
 ### 命令原文（挂在被派活的那张单上）
 
