@@ -25,7 +25,7 @@
 
 > Openbot 记忆不可跨 agent，换届靠旧身写摘要、新身 `remember` 重建；本节的 `MEMORY.md` 搬法只适用于 DSH。
 
-1. 旧身改名腾名字，如 `retired-总管`；名字全队唯一，撞名报 `Name 总管 is not available` 或 `A Bot named 总管 already exists`。改名必须做，挪分组不释放名字。
+1. 旧身改名腾名字，如 `总管 · 待下线`；名字全队唯一，撞名报 `Name 总管 is not available` 或 `A Bot named 总管 already exists`。改名必须做，挪分组不释放名字。
 2. `create_bot` 建同指令新身，搬 `MEMORY.md` 与主题 md 进新身记忆目录。
 3. 交接摘要由旧身写：在做的、最近刚做完的、待授权项、当前仓库 HEAD 与未推提交；不另写「精华条目」。
 4. 用户在 GUI 把新身设为 Main（支持 `primary` / `replace`；两个 Main 并存的过渡期正常）→ 撤旧身 Main（只有用户能做）→ 用户单独发话后，由用户在 GUI 删旧身；Bot 侧没有删除工具。
@@ -47,7 +47,7 @@
 ## 命名 legacy
 
 - 旧名 `退休·总管`、`Name 总管` 等不符合新格式的，只在 DSH 迁移期临时保留（`总管` / `助理` / `BotBuilder` 是通用角色，本身合规）；
-- 退休名统一按 `../flow.md` §0：通用 `retired-<Role>`、项目 `retired-<project>-<Role>`；DSH 迁移期已存在的 `退休·<Role>` 只作 legacy 保留、不再新起；新身按所在分组起名，避免新旧混用。
+- 退休名统一按 `../flow.md` §0：`<Role> · 待下线`（section 取「待下线」）；DSH 迁移期已存在的 `退休·<Role>` 只作 legacy 保留、不再新起；新身按所在分组起名，避免新旧混用。
 
 ## 红线
 

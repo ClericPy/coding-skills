@@ -46,12 +46,12 @@ preconditions: tools / credentials / grouping / model-effort / degradation
 
 | 层 | 字段 | 三态 | 判据 |
 | --- | --- | --- | --- |
-| 身份 | name | 必填 | 严格：通用角色一律裸名（`总管` / `Leader` / `DevOps` / `QA` / `助理` / `BotBuilder`），无项目前缀、无括号；`<project>-<Role>` 仅用于项目级独立副本；不合规报错并给候选，不自动改名 |
-| 身份 | title | 必填 | `<Role> · <section>`：通用角色「总管 · 通用」、项目副本「Leader · coding-skills」 |
+| 身份 | name | 必填 | 通用角色裸名 `<Role>`（`QA`、`总管`），仅项目副本加 `· <project>`（如 `QA · coding-skills`）——「通用」不加后缀；旧身 `<Role> · 待下线`；不合规报错并给候选，不自动改名；Multica 例外裸名，`·` 可用性见 `backends/openbot.md` |
+| 身份 | title | 必填 | 极短职责，≤6 汉字，不复述 `name` |
 | 身份 | description | 必填 | 摘要 + `完整规则见工作区 AGENTS.md` + 附加行，≤2000 |
 | 身份 | initialMessage | 有条件 | backend 必填时才有（Openbot 必填）；不回读，建时确认非空 |
 | 身份 | avatar | 不填 | 有 `avatarSeed` 亦可，不因头像阻塞交付 |
-| 身份 | section | 必填 | 通用角色落「通用」；团队用 backend 的分组工具绑（如 squad），项目副本落 `<project>`；退休身落「待下线」 |
+| 身份 | section | 必填 | 通用角色落「通用」；团队用 backend 的分组工具绑，项目副本落 `<project>`；退休身落「待下线」 |
 | 指令 | instructions | 必填 | description + 可选 extended + 来源行（末行） |
 | 智力 | provider / model | 必填 | 给建议值并说明理由 |
 | 智力 | effort | 有条件 | backend 支持才填，建议值要写理由 |

@@ -62,13 +62,13 @@ metadata:
 推荐组合：
 
 - **默认**：总管 + 助理 + BotBuilder，落「通用」分组。
-- **加开发团队**：用户指明项目 → 再加 Leader + DevOps + QA；三人默认是通用身、跨项目复用，项目内用 squad / 分组把他们绑成团队，Leader 是该项目的唯一对接人，总管只对接它。
-- **多项目并行**：默认仍复用同一套 Leader / DevOps / QA；只有需要按项目差异化指令时才为该项目复制独立副本（`<project>-<Role>`）。
+- **加开发团队**：用户指明项目 → 再加 Leader + DevOps + QA；三人默认是通用身、跨项目复用，项目内用 backend 的分组工具把他们绑成团队，Leader 是该项目的唯一对接人，总管只对接它。
+- **多项目并行**：默认仍复用同一套 Leader / DevOps / QA；只有需要按项目差异化指令时才为该项目复制独立副本（`<Role> · <project>`，section 取该项目分组名）。
 - **大项目**才把 Leader 拆成「需求」与「方案评审」两个 Bot；人手不足时一个 Bot 兼两个视角。
 
-命名：通用角色一律裸名——`总管` / `Leader` / `DevOps` / `QA` / `助理` / `BotBuilder`，不加项目前缀、不加括号或任何后缀。`<project>-<Role>` 只用于为该角色复制的项目级独立副本，`<project>` 取副本所属分组名（小写 kebab）；没有复制副本就不要加前缀。大小写敏感，`Role` 默认用六名定稿，新增角色先由用户拍板定名并定它属通用还是项目，再加入白名单。`title` 负责显示（`<Role> · <section>`：通用角色取「通用」、项目副本取项目名）。退休名：通用 `retired-<Role>`、项目副本 `retired-<project>-<Role>`。不匹配就报错并给合规候选，不自动改名；用户坚持自定义名时需显式确认并记录。
+命名：`name` 通用角色用裸名（`QA`、`总管`），后缀只给项目副本：`<Role> · <project>`（如 `QA · coding-skills`；「通用」只有一个，不需要后缀区分）；旧身 `<Role> · 待下线`；`title` 是给人看的极短职责，≤6 汉字，不复述 `name`。细则、校验口径与 Multica 例外（裸名）见 `references/flow.md` §0。大小写敏感，`Role` 默认六名定稿，新增角色先由用户拍板定名并定它属通用还是项目，再加入白名单。
 
-分组与语言：`section` 三种取值——通用角色（含 Leader / DevOps / QA）落「通用」，项目副本落 `<project>`，退休身落「待下线」；分组名与 `title` 同源，随对话语言翻译（中文「通用」/ 英文 `General`），`QA` / `DevOps` / `BotBuilder` 与 project 名、路径命令不译。白名单见 `references/flow.md` §0。
+分组与语言：`section` 三种取值——通用角色（含 Leader / DevOps / QA）落「通用」，项目副本落 `<project>`，退休身落「待下线」；分组名与项目副本名的后半段同源，随对话语言翻译（中文「通用」/ 英文 `General`），`QA` / `DevOps` / `BotBuilder` 与 project 名、路径命令不译。白名单见 `references/flow.md` §0。
 
 ## 角色清单
 

@@ -50,7 +50,7 @@
 
 ## 关键限制
 
-- `name`：1–80 字符，字符集不限（中文、`-`、`@`、`.`、空格均可）；**后端不查重**，`QA` / `qa` 可并存；改名立即释放旧名，id 稳定；提及 / 路由按 id，name / title 是显示。
+- `name`：1–80 字符，字符集不限（中文、`-`、`@`、`.`、`·`、空格均可）；带 `·` 与空格的 name 实测可用（现网 `QA · coding-skills` 回读正常）；**后端不查重**，`QA` / `qa` 可并存；改名立即释放旧名，id 稳定；提及 / 路由按 id，name / title 是显示。
 - `title`：≤120 字符；`description`：≤2000 字符（JS UTF-16 码元），超限报错不截断，Markdown 换行保留；`initialMessage` 必填。
 - `access`：workspace / full；权限档 workspace / ask / full；只有用户能放宽；新 agent 继承创建者的 access 与 computerUse 上限。
 - 技能：本机共享技能库，按 `skillId` + `revision` 固定；`revise_skill` 发新 revision，已装副本不自动升级；安装落 `<workspace>/.agents/skills` 与 `.claude/skills`，拒绝覆盖被改过的文件。

@@ -3,10 +3,10 @@
 ## 0 backend 与命名
 
 - **backend**：默认 generic（`backends/default.md`）；用户明确说 Openbot 才读 `backends/openbot.md`；DSH legacy 读 `backends/dsh.md`；Multica 读 `backends/multica.md`。工具名、字段限制、调用顺序都在 backend 文件，本文件只写通用动作。
-- **name（严格，大小写敏感）**：通用角色一律裸名，不加项目前缀、不加括号或任何后缀：`总管` / `Leader` / `DevOps` / `QA` / `助理` / `BotBuilder`。`<project>-<Role>` 只用于为该角色复制的项目级独立副本，`<project>` 取副本所属分组名（英文小写 kebab，`[a-z0-9]+(?:-[a-z0-9]+)*`）；没复制副本就不要加前缀。新增角色先由用户拍板定名并定它属通用还是项目，再按同一格式加入 `scripts/build_roles.py` 的 `ROLE_ORDER` 与 README 技能表。例：`Leader`（通用身，多项目复用）、`coding-skills-QA`（为 coding-skills 复制的副本）。不匹配就报错并给合规候选，不自动改名；用户坚持自定义名时需显式确认并记录。
-- **title**：显示名，`<Role> · <section>`——通用角色取「通用」（如「总管 · 通用」「Leader · 通用」）、项目副本取项目名（如「Leader · coding-skills」）；**section**：分组名，取值只有三种——`通用`（通用角色，含 Leader / Leader / DevOps / QA）、`<project>`（该项目副本）、`待下线`（退休身）。`title` 的后半段与 `section` 取同一个词，不另起修饰名。
+- **name（严格，大小写敏感）**：默认 `<Role>`（通用角色裸名，如 `QA`、`Leader`——「通用」只有一个，不加后缀），仅项目副本加 `· <project>`（如 `QA · coding-skills`，`<project>` 取副本所属分组名，英文小写 kebab）；`<project>-<Role>` 只留作旧身迁移说明，不再作新建格式。新增角色先由用户拍板定名并定它属通用还是项目，再按同一格式加入 `scripts/build_roles.py` 的 `ROLE_ORDER` 与 README 技能表。不匹配就报错并给合规候选，不自动改名；用户坚持自定义名时需显式确认并记录。Multica 例外：裸名 `<Role>`，见 `backends/multica.md`。
+- **title**：给人看的极短职责，≤6 汉字，不复述 `name`（如「接单分派核验」「独立审查」「实现提交运维」）；**section**：分组名，取值只有三种——`通用`（通用角色，含 Leader / DevOps / QA）、`<project>`（该项目副本）、`待下线`（退休身）；`name` 的后半段与 `section` 取同一个词，不另起修饰名。
 - **频道**：建团队流程**不建**（硬禁止）；仅用户点名「要群 / 频道」时建，建前说明成本并等确认。理由与流程见 §13。
-- **退休名**：通用角色 `retired-<Role>`，项目副本 `retired-<project>-<Role>`；旧身先按它所在分组改成这个，再挪「待下线」；两种写法都不用 `·`。名字已被占（同一角色连续换届、旧身未删）时按 §1 问用户，不自动加序号。
+- **退休名**：`<Role> · 待下线`（section 取「待下线」），不再用 `retired-*` 写法；旧身先按它所在分组改成这个，再挪「待下线」。名字已被占（同一角色连续换届、旧身未删）时按 §1 问用户，不自动加序号。
 - **description**：职责摘要 + `完整规则见工作区 AGENTS.md` 指针 + 「临时目录」附加行，≤2000 字（本技能通用上限）；摘要取 core 首个正文行，不另写；backend 有更小限制时以 backend 为准。
 - **core + extras**：`roles/<Role>.md` 是 core，加附加行后作为 `description`；`instructions` = description + 可选 `roles/extended/<Role>.md` + 来源行（来源行最后）。extras 可选，不影响 core 单块独立可用。
 - **旧名迁移**：`退休·总管`、`Name 总管` 等不符合新格式的旧名只在 DSH legacy 下临时保留（`总管` 本身已合规，不属此类）；新建/换届默认用严格名。
@@ -67,7 +67,7 @@
 - **触发词**：换届、焕新、复活、重生、转生、换代、重刷、交接换代。必须指名对象（如「给 coding-skills 的 QA 换届」「把总管复活」）；只说词不说对象时先问一句，别乱动。
 - **为什么**：会话过长会变慢（上下文每轮重发、折叠会丢细节）。换届 = 保住记忆与交接，换一个新会话。
 - **流程（通用动作；工具名见 backend）**：
-  1. **腾名字**：旧身改退休名（通用 `retired-<Role>`、项目 `retired-<project>-<Role>`；或该 backend 允许的退休名），再挪进「待下线」；改名必须做，挪分组不释放名字。backend 不查重时，本技能在 §1 保证唯一。
+  1. **腾名字**：旧身改退休名（`<Role> · 待下线`；backend 无 section 时按该 backend 的退休写法），再挪进「待下线」；改名必须做，挪分组不释放名字。backend 不查重时，本技能在 §1 保证唯一。
   2. **建新身**：建同指令的新角色；记忆迁移按 backend（能搬文件的搬，不能跨 agent 的由旧身写摘要、新身重建）；权限 / 负责人身份由用户在平台给。
   3. **交接摘要由旧身写**（BotBuilder 不编内容——它不知道对方在做什么）：在做的、最近刚做完的、待授权项、当前仓库 HEAD 与未推提交、必要记忆。**不要另写「精华条目」**：与被交接方原有条目近义不重合，机械删会丢边界。
   4. **收尾**：权限 / 负责人由用户给；删除按 backend（有 owner 审批的走审批，只能 GUI 删的让用户删）。Bot 侧没有通用删除工具。
@@ -107,8 +107,8 @@ preconditions: tools / credentials / grouping / model-effort / degradation
 
 | 通用参数 | 怎么给 |
 | --- | --- |
-| `name` | 严格：通用角色裸名（无项目前缀、无括号），`<project>-<Role>` 仅用于项目副本；大小写敏感；见 §0 |
-| `title` | 显示名，`<Role> · <section>`（通用角色「总管 · 通用」、项目副本「Leader · coding-skills」） |
+| `name` | 通用角色裸名 `<Role>`，仅项目副本加 `· <project>`（副本如 `QA · coding-skills`）；旧身 `· 待下线`；大小写敏感；见 §0；Multica 例外裸名 |
+| `title` | 极短职责，≤6 汉字，不复述 `name` |
 | `description` | 职责摘要（core 首个正文行）+ `完整规则见工作区 AGENTS.md` 指针 + 附加行（≤2000 字），默认单块；不含来源行 |
 | `initialMessage` | 仅 backend 要求时填；默认 backend 没有该字段就写「不适用」 |
 | `instructions` | description + 可选 `extended/<Role>.md` + 来源行（来源行最后）；长指令落点按 backend |
@@ -126,7 +126,7 @@ preconditions: tools / credentials / grouping / model-effort / degradation
 角色节里不重复这条，由本技能在生成时填到 description 末尾；instructions 继承 description，来源行放最后：
 
 ```
-一次性脚本与临时文件落系统临时目录，用完即删；除任务范围内的改动外，不新增或修改仓库文件。
+一次性脚本与临时文件落系统临时目录，用完即删（另有指定目录从其规定）；除任务范围内的改动外，不新增或修改仓库文件。
 ```
 
 ## 11 产出自检（建议，不是门）
@@ -159,10 +159,10 @@ preconditions: tools / credentials / grouping / model-effort / degradation
 
 用户说「给这个项目搭个开发团队」「建一套角色」时，按本节建全，不要退回最小团队口径。
 
-1. **默认集合**：总管 + 助理 + BotBuilder（通用角色）；用户指明某个工作目录 / 项目要开发团队时，追加 Leader + DevOps + QA。三人默认是通用身，跨项目复用同一批 agent，项目内用 backend 的分组工具（如 squad）绑成团队；只有需要按项目差异化指令时才复制独立副本并加项目前缀。不再有「可选」的余地：少建的那半边没有落点，用户还得回来补。Leader 是该项目的唯一对外接口：总管只对接它，项目内开发派活由它下发给 DevOps / QA。
+1. **默认集合**：总管 + 助理 + BotBuilder（通用角色）；用户指明某个工作目录 / 项目要开发团队时，追加 Leader + DevOps + QA。三人默认是通用身，跨项目复用同一批 agent，项目内用 backend 的分组工具绑成团队；只有需要按项目差异化指令时才复制独立副本，section 取该项目分组名。不再有「可选」的余地：少建的那半边没有落点，用户还得回来补。Leader 是该项目的唯一对外接口：总管只对接它，项目内开发派活由它下发给 DevOps / QA。
 2. **建序（自举）**：先建 BotBuilder，其余角色由 BB 按 §1–§3 与 backend 分步建；调用方只建 BB 并盯交付。
 3. **退化路径写死**：调用方无建权限 ⇒ 自己按清单把全部角色建完，交付里注明「未自举」；BB 建失败或用户未启用 BB ⇒ 停在「总管 + 缺口报告」（已建哪些、缺哪些、原因），不静默降级成最小团队。
-4. **分组**：通用角色（含 Leader / DevOps / QA）落「通用」，项目副本落 `<project>`；分组名与 `title` 同源、随对话语言翻译（白名单见 §0）。backend 没有分组工具时写「不适用」并说明用什么替代表达团队（如名称前缀 + squad / 项目归属，见 backend 文件）。
+4. **分组**：通用角色（含 Leader / DevOps / QA）落「通用」，项目副本落 `<project>`；分组名与项目副本名的后半段同源、随对话语言翻译（白名单见 §0）。backend 没有分组工具时写「不适用」并说明用什么替代表达团队（见 backend 文件）。
 5. **不建频道**：本节流程里不调 `create_channel`。只有用户点名「要一个群 / 频道」时才建，且建前必须说明「频道的所有成员都会各读一遍，成本翻倍」并等用户确认。理由：一次发送全员各读一遍，白烧 token；历史教训：2026-11-27 团队首次组建时按旧版分步把建频道当必做步骤，默认建了频道，属错误操作。
 6. **不往频道发**：任务、交付块、验收结论都不发频道；流转只有「用户 ↔ 总管 ↔ 单个角色」三跳。
 7. **交付核对**：逐个角色按 §8 交绑定清单（字段三态见 `binding.md`），缺项写「不适用＋原因」；结尾报「建了几个、落在哪个分组、缺什么、待用户做什么」。
@@ -193,7 +193,7 @@ preconditions: tools / credentials / grouping / model-effort / degradation
 
 三件事，缺一件不算同步完。
 
-1. **全局指令文件（AGENTS.md）**：真源是用户同步盘里的 `AGENTS.md`（`<同步盘>/claude/AGENTS.md`）；本机 `~/.pi/agent/AGENTS.md`、`~/.agents/AGENTS.md` 是它的**硬链接**（同一 inode，改同步盘即时生效）。仓库 `TEMPLATE-AGENTS.md` 是模板，只在用户要求从模板导出时用，不拿它覆盖同步盘那份。`cp` 覆盖写同一 inode，链接不断；编辑器「整文件替换式保存」会断链成两份独立文件，发现 link count 变 1 或 `fsutil hardlink list` 列不到真源时，删副本再 `mklink /H` 重建。其它 harness 的全局指令位置（Claude Code `~/.claude/CLAUDE.md`、Codex `~/.codex/AGENTS.md`、各 agent 工作区 `AGENTS.md`）先探测哪个存在再写；是软链就改它指向的真源，不覆盖链接、不在链上写第二份。文档里一律写 `<同步盘>` 占位，不写用户绝对路径。写后 `ls -l` 复核链仍在、目标 mtime 已变，字节数与全文一致；只报「装好了」不算完成。
+1. **全局指令文件（AGENTS.md）**：真源是用户同步盘里的 `AGENTS.md`（`<同步盘>/claude/AGENTS.md`）；本机挂载点**先探测形态**：硬链（`~/.agents`、`~/.pi/agent`，`fsutil hardlink list` 列得到真源）、软链（`~/.dsh`、`~/.zcode`，`readlink` 指向真源）都见过，改真源即生效；不存在则新建。仓库 `TEMPLATE-AGENTS.md` 是模板，只在用户要求从模板导出时用，不拿它覆盖同步盘那份。`cp` 覆盖写同一 inode，链接不断；编辑器「整文件替换式保存」会断链成两份独立文件，发现 link count 变 1 或 `fsutil hardlink list` 列不到真源时，删副本再 `mklink /H` 重建。其它 harness 的全局指令位置（Claude Code `~/.claude/CLAUDE.md`、Codex `~/.codex/AGENTS.md`、各 agent 工作区 `AGENTS.md`）先探测哪个存在再写；是软链就改它指向的真源，不覆盖链接、不在链上写第二份。文档里一律写 `<同步盘>` 占位，不写用户绝对路径。写后 `ls -l` 复核链仍在、目标 mtime 已变，字节数与全文一致；只报「装好了」不算完成。
 2. **技能版本**：按 `install-toolchain` 的「本地同步」小节走 `npx skills`——先 `list -g` 记状态，已 push 才 `update`，未 push 停手报缺口；装完 `diff -r` 核对零差异（`__pycache__` 除外）。
 3. **已有角色**：按 §7 体检出漂移后，把新版本的 description / instructions（含来源行 `v<版本>`）更新到对应 Bot；只改该改的字段，旧指令先备份到系统临时目录，更新后回读核对 description 与来源行版本。
 

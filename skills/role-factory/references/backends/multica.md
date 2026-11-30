@@ -14,7 +14,7 @@
 
 ## Leader 与项目团队（Multica 落地方式）
 
-角色名一律裸名（`Leader` / `DevOps` / `QA`），跨项目复用同一批 agent，不按项目加前缀；项目归属用 squad 表达，不用改名表达。只有用户要按项目粘贴不同指令（同一角色多套提示词）时才复制独立副本 `agent create --name <project>-<Role>`，那时才加前缀。
+角色名一律裸名（`Leader` / `DevOps` / `QA`），跨项目复用同一批 agent，不按项目加前缀；项目归属用 squad 表达，不用改名表达。这是 Multica 的例外，不是通用默认（通用默认是裸名 `<Role>`，项目副本才是 `<Role> · <project>`，见 `flow.md` §0）。只有用户要按项目粘贴不同指令（同一角色多套提示词）时才复制独立副本 `agent create --name <project>-<Role>`，那时才加前缀。
 
 - 每个项目的开发团队 = 一个 **squad**：`name` = `<project>`，`leader` = `Leader`，成员 = `DevOps`、`QA`；多项目就是多个 squad 共用这三个 agent。
 - 用户在 squad 里放哪个人是平台事实，先 `squad list` 核对，不要凭假设。
@@ -137,7 +137,7 @@ multica issue wakeup create <issue-id> \
 
 ## 字段与限制（实测 + 平台口径）
 
-- `name` 必填，中文 / 英文都行（实测 `助理`、`Leader`、`DevOps`、`QA`）。没有独立显示名，`name` 就是显示名。**通用角色一律裸名**，不加项目前缀、不加括号或后缀（`coding-skills-QA`、`Leader(coding-skills)` 这类写法一律不建）；`<project>-<Role>` 只给项目级独立副本。`name` 在工作区唯一：同名已存在时 `agent create` 直接报 `Request conflict: an agent named "<name>" already exists`，先查重再建。
+- `name` 必填，中文 / 英文都行（实测 `助理`、`Leader`、`DevOps`、`QA`）。没有独立显示名，`name` 就是显示名。**Multica 例外：无 section，项目副本也用裸名**（通用默认本就是裸名，项目副本通常带 `<Role> · <project>` 后缀，见 `flow.md` §0；跨项目复用不复制副本），不加项目前缀、不加括号或后缀（`coding-skills-QA`、`Leader(coding-skills)` 这类写法一律不建）；`<project>-<Role>` 只给项目级独立副本。`name` 在工作区唯一：同名已存在时 `agent create` 直接报 `Request conflict: an agent named "<name>" already exists`，先查重再建。
 - `description` ≤255 码点、目录用、运行时不读（见上）。超限未实测。
 - `instructions` 无长度上限（实测 3k 字符正常）。**Windows 上 CLI 传入后换行被写成 CRLF**，比对文本先归一化，别当成漂移。
 - 权限：`--permission-mode private | public_to`（默认 `private`）。团队可见可调 = `--permission-mode public_to --public-to-workspace`；忘了加就只有 owner 能调，成员和 Leader 都指不动。
@@ -145,6 +145,7 @@ multica issue wakeup create <issue-id> \
 - `max-concurrent-tasks` 1–50，默认 6。
 - 记忆 / 频道 / 定时 / browser profile / webhook：agent 上没有对应字段，写「不适用＋原因」。定时任务走 `multica autopilot`（另一入口，未实测）。
 - 技能库是**工作区副本**（`multica skill import` 导入、`skill refresh` 同步），不是仓库源。导入会与仓库 `skills/` 分叉，与「改技能只改仓库源」的红线冲突 → 默认不导入，写「不适用＋原因」；用户点名要技能库副本时，先说明分叉风险与 `skill refresh` 的同步法再导。本仓 `skill list` 实测为空。
+- 临时文件：issue / comment 正文文件写 workdir，不写 /tmp（平台规矩覆盖上面的通用口径）。
 
 ## 建角色分步（实测顺序）
 
@@ -161,7 +162,7 @@ multica issue wakeup create <issue-id> \
 
 ## 换届与体检
 
-- 换届：旧身 `agent update --name retired-<name>` 腾名字 → 新建同指令新身 → 旧身写交接摘要 → `agent archive` 旧身（可 `restore`）。没有跨 agent 记忆迁移（无 memory 字段），摘要由旧身写、用户决定留不留归档身。
+- 换届：旧身 `agent update --name retired-<name>` 腾名字（Multica 无 section，不用 `· 待下线`） → 新建同指令新身 → 旧身写交接摘要 → `agent archive` 旧身（可 `restore`）。没有跨 agent 记忆迁移（无 memory 字段），摘要由旧身写、用户决定留不留归档身。
 - 体检：`agent get` 读 description / instructions，比 role-factory 的四项（来源行版本、标题、附加行与来源行、项目裁剪值）。**会话体积没有接口**：写「本环境不支持会话体积体检」，不拿 `runtime usage` 冒充单会话指标。全部一致写「无漂移」。
 
 ## 红线
