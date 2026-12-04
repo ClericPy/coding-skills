@@ -1,13 +1,13 @@
 ---
 name: role-factory
-description: "创建或修改 Bot / Agent、按分组造一套角色、搭开发团队、按模板生成角色指令，或给某个 Bot 换届 / 复活 / 重生 / 转生 / 焕新 / 换代 / 重刷 / 交接换代，或看会话大小 / 看谁卡了 / 该不该换届时使用：先按 backend 列出现有角色查重，再备份旧指令、按项目裁剪、给模型与分组建议，产出可直接粘贴的 instructions、initialMessage（如 backend 要求）与角色绑定清单（带来源行）。默认通用，Openbot / DSH / Multica 按 backend 引用。仅用于角色分工；不要为代码审查、功能实现、跑测试或一般问答加载。"
+description: "创建或修改 Bot / Agent、按分组造一套角色、搭开发团队、按模板生成角色指令，或给某个 Bot 换届 / 复活 / 重生 / 转生 / 焕新 / 换代 / 重刷 / 交接换代，或看会话大小 / 看谁卡了 / 该不该换届时使用：先按 backend 列出现有角色查重，再备份旧指令、按项目裁剪、给模型与分组建议，产出可直接粘贴的 instructions、initialMessage（如 backend 要求）与角色绑定清单（带来源行）。默认通用，Openbot / DSH / DSH AgentTeams / Multica 按 backend 引用；用户点名只要开发团队时按三人组出，不硬凑总管侧。仅用于角色分工；不要为代码审查、功能实现、跑测试或一般问答加载。"
 metadata:
-  version: "1.20.0"
+  version: "1.21.0"
 ---
 
 # 角色工厂（role-factory）
 
-把「建 Bot / 改角色 / 搭团队」变成可复核的四步：查重 → 备份 → 裁剪 → 交付。交付物 = instructions + initialMessage（如 backend 要求）+ 角色绑定清单 + 分步调用清单；建/改由有权限的调用方执行。默认 backend 是 generic；用户明确说 Openbot 才读 `references/backends/openbot.md`，DSH legacy 读 `references/backends/dsh.md`，Multica 读 `references/backends/multica.md`。
+把「建 Bot / 改角色 / 搭团队」变成可复核的四步：查重 → 备份 → 裁剪 → 交付。交付物 = instructions + initialMessage（如 backend 要求）+ 角色绑定清单 + 分步调用清单；建/改由有权限的调用方执行。默认 backend 是 generic；用户明确说 Openbot 才读 `references/backends/openbot.md`，DSH legacy 读 `references/backends/dsh.md`，DSH AgentTeams（`dsh-agent-teams` 插件，队长 + 成员）读 `references/backends/dsh-agent-teams.md`，Multica 读 `references/backends/multica.md`。
 
 ## 何时用
 
@@ -24,17 +24,19 @@ metadata:
 ## 权力边界
 
 - 只有具备建/改权限的调用方能 create / update；本技能只出参数与绑定清单，不调用这两个动作。
-- 不替用户决定用哪个模型、要不要覆盖、要不要加自定义角色：给建议并标【推荐】，等用户点头。**默认集合是例外**：总管 + 助理 + BotBuilder（指明项目再加 Leader / DevOps / QA）由本技能规定，不再问「建几个」，也不再问「建不建助理 / BB」。
+- 不替用户决定用哪个模型、要不要覆盖、要不要加自定义角色：给建议并标【推荐】，等用户点头。**默认集合只兜底模糊请求**：只说「搭团队」时给总管 + 助理 + BotBuilder（指明项目再加 Leader / DevOps / QA），不再问「建几个」「建不建助理 / BB」；用户明说要「开发团队 / 开发三人组」时只给 Leader + DevOps + QA（本条覆写前一句的追加规则），不再追问总管侧三职；AgentTeams 走 backend，不适用本段。
 - 覆盖旧 instructions 不可逆：先备份、先说明「会替换全部指令」、拿到确认才动。
 
 ## 建序（0）
 
-一次调用建全：**先建 BotBuilder，其余角色由它按本技能的建角色流程建**；调用方只建 BB 并盯交付，不逐个手搓。
+一次调用建全：默认集合 **先建 BotBuilder，其余角色由它按本技能的建角色流程建**；调用方只建 BB 并盯交付，不逐个手搓。
+
+**没有 BB 落点的两种情形**：用户点名只要开发团队 / 开发三人组，或 backend 是 AgentTeams（建角色是 captain 权限，没有 BB 成员）。此时按清单直接建：非 AgentTeams 建 Leader / DevOps / QA；AgentTeams 建 `expert` / `devops` / `qa` 成员（captain 是会话本身，不建），交付注明「未自举」。
 
 退化路径写死：
 
 - **调用方无建权限**：自己按清单把全部角色建完，交付里注明「未自举」。
-- **BB 建失败或用户未启用 BB**：停在「总管 + 缺口报告」（已建哪些、缺哪些、原因），不静默降级成最小团队。
+- **BB 建失败或用户未启用 BB**：停在「总管 + 缺口报告」（已建哪些、缺哪些、原因），不静默降级成最小团队；用户本来只要开发团队时不适用本条。
 
 **不建频道**：建团队流程里不调 `create_channel`。只有用户点名「要一个群 / 频道」才建，建前说明「频道的所有成员都会各读一遍，成本翻倍」并等确认；任务、交付块、验收结论都不发频道，流转只走 用户 ↔ 总管 ↔ 单个角色。详见 `references/flow.md` 第 13 节。
 
@@ -51,11 +53,13 @@ metadata:
 
 **项目内只对接一人**：总管把开发需求交给该项目的 Leader，由 Leader 调度 DevOps / QA 并收结论，总管不再逐条派开发单，上下文不跟着项目细节膨胀；跨项目契约、范围变更、需用户拍板仍回总管。
 
-**单一写入者**：只有 DevOps 改代码与写入——产品代码、提交、现网操作；Leader 与 QA 只读，发现要改就交棒 DevOps，自己不动手；三类例外各自只写自己的产物、落在指定目录、不改已跟踪代码：Leader 写 Spec 与评审记录（`notes/designs/`）、QA 写审查块（系统临时目录）、助理写一次性小批脚本（系统临时目录，用完即删）。
+**单一写入者**：只有 DevOps 改代码与写入——产品代码、提交、现网操作；Leader 与 QA 只读，发现要改就交棒 DevOps，自己不动手；三类例外各自只写自己的产物、落在指定目录、不改已跟踪代码：Leader 写需求规格与评审记录（`notes/designs/`，Spec 草案归 DevOps）、QA 写审查块（系统临时目录）、助理写一次性小批脚本（系统临时目录，用完即删）。
 
 层内按 `references/flow.md` §14「需求开发闭环」推进：需求澄清 → 需求评审 → 方案设计 → 架构分析 → 实现 → 验收 → 修复 → 回归验证。
 
-**默认集合**：总管 + 助理 + BotBuilder 一次建齐；用户指明某个工作目录 / 项目要开发团队时，再追加 Leader + DevOps + QA。少建的那半边没有落点，用户还得回来补。
+**默认集合（仅模糊请求）**：总管 + 助理 + BotBuilder 一次建齐；用户指明某个工作目录 / 项目要开发团队时，再追加 Leader + DevOps + QA。这是追加规则：明说要「开发团队 / 开发三人组」时由下一段点单条覆写；AgentTeams 走 backend，不适用本段。少建的那半边没有落点，用户还得回来补。
+
+**例外按用户点单**：用户明说要「开发团队 / 开发三人组」时只建 Leader + DevOps + QA（本条覆写上一段的追加规则），总管侧三职不硬凑（用户的会话可以自己接单）；编码任务不需要助理与 BotBuilder。AgentTeams 上总管与 Leader 的派活面收进 captain、判断面与 DevOps / QA 变成成员，默认不建总管 / 助理 / BB 成员（助理仅用户点名时建，且不能开单 / 改代码），见 `references/backends/dsh-agent-teams.md`。
 
 隔离：共用决策对象，隔离执行对象——上下文按任务隔离，同一批角色可跨项目复用，不必每个项目各造一套；只有需要按项目裁剪指令（同一角色在不同项目要不同提示词）时才复制独立副本。跨项目契约（字段改名、新增字段、枚举变化、接口语义）由总管拉各项目 Leader 对齐，并指定一人主笔。
 
@@ -73,7 +77,7 @@ metadata:
 ## 角色清单
 
 - **总管**：接单、分派、核证据、收结论、汇总；不写代码，不做验收。
-- **Leader**：问清需求 → 定方案与选型 → 开工前评审，并调度本项目的 DevOps / QA；总管只对接这一人。不接 `code-review-expert` 深审与 `yyyyy` 验收，只接有 Spec 的契约一致性复审。
+- **Leader**：问清需求 → 需求评审 → 评审 DevOps 出的方案与 Spec，并调度本项目的 DevOps / QA；总管只对接这一人。不接 `code-review-expert` 深审与 `yyyyy` 验收，只接有 Spec 的契约一致性复审。
 - **DevOps**：实现、修 Bug、自配环境与门禁。
 - **QA**：独立审查、对抗挑刺，只审不改；`code-review-expert`（提交前深审）与 `yyyyy`（验收闸门）归 QA。
 - **助理**：总管的下延之手，也接用户直派的非开发杂活；默认建，随项目扩展。
@@ -90,6 +94,7 @@ metadata:
 ## 交付格式
 
 - 每份 instructions 单独一个代码块，块前写目标 name / title / section / model；backend 要求时另给 `initialMessage`。
+- 搭团队时另给**团队引用块**（manifest）：团队名、captain 侧职责、成员表（id / 中文 role / 模型 / 引用哪份角色原文 / 展开方式）、任务 DAG 骨架。只写引用，不复制角色正文；AgentTeams 的展开法与 profile 写法见 `references/backends/dsh-agent-teams.md`。
 - 每份附角色绑定清单与分步调用清单；结尾列出：查重结论、备份路径、裁剪了哪几处、待决项；未核对时写「未核对（产出模式）」。
 
 ## 细节
@@ -101,6 +106,7 @@ metadata:
 - Openbot 工具与限制 → `references/backends/openbot.md`
 - Multica 工具与限制（无 title / section、description ≤255、squad 路由 Leader）→ `references/backends/multica.md`
 - DSH legacy 工具与路径 → `references/backends/dsh.md`
+- DSH AgentTeams（captain + 成员、executionPrompt 内联、团队引用块与 profile）→ `references/backends/dsh-agent-teams.md`
 - 建单粒度与抑制增殖（Epic / Feature / Story / Sub-task，含 `[[grill-me]]` 的 DoR 门、INVEST 闸门、默认评论与举证）→ `references/roles/Leader.md` 的「拆单与抑制增殖」、`references/roles/总管.md` 的「接单与派活」、`references/backends/multica.md` 的「建单粒度」小节与「派活载体」、`references/sub-issues.md` 的三条拆单测试
 - 等待与提醒（四种事实源、先挂等待再派活、唤醒指令四要素、清理）→ `references/roles/Leader.md` 的「团队调度」、`references/backends/multica.md` 的「等待与提醒（wakeup）」
 - 六份角色原文 → `references/roles/总管.md`、`references/roles/Leader.md`、`references/roles/DevOps.md`、`references/roles/QA.md`、`references/roles/助理.md`、`references/roles/BotBuilder.md`；改角色内容只改这些文件，再跑 `scripts/build_roles.py` 重新生成根目录 `TEMPLATE-roles.md`。

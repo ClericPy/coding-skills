@@ -31,8 +31,9 @@ HEADER = (
 )
 
 PREAMBLE = (
-    "角色：总管 + 助理 + BotBuilder 默认建（通用分组）；"
-    "用户指明项目时追加 Leader / DevOps / QA（项目分组）。"
+    "角色：只说「搭团队」时默认建总管 + 助理 + BotBuilder（通用分组）；"
+    "用户指明项目或明说要开发团队时加 Leader / DevOps / QA（项目分组），"
+    "点名只要开发团队时只建这三人。"
 )
 
 # description 的固定中段：指向工作区指令文件，规则内容本身不进 description
