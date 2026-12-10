@@ -37,6 +37,7 @@ A personal coding-workflow skill collection for Claude Code and any tool that re
 
 | 技能 | 用途 | 调用名 | 调用方式 |
 | --- | --- | --- | --- |
+| [**aaaaa**](./skills/aaaaa/SKILL.md) | 外部专家咨询编排：把卡点、DevOps 与 QA 分歧、待澄清需求、待找资料、困难取舍整理成可直接发给外部专家模型的提示词，要求按「编号｜判定｜依据｜理由」作答，回流后按四类归档；低频，只在用户手动输入 `/aaaaa` 时用 | `/aaaaa` | 仅手动 |
 | [**ccccc**](./skills/ccccc/SKILL.md) | 按公司严格规范生成并创建 Git 提交：先取当前用户最近 5 次提交学格式、复用已有 ID 字段、描述 ≤200 字不换行、单次新增 ≤500 行、绝不 push；点名唤醒，DevOps 提交时按角色指令可直接调用 | `/ccccc` | 点名唤醒 |
 | [**ppppp**](./skills/ppppp/SKILL.md) | 提示词调制器：按场景判定表匹配 10 个模板并填充占位符，只输出调制后的提示词，不回答原问题 | `/ppppp` | 仅手动 |
 | [**yyyyy**](./skills/yyyyy/SKILL.md) | 验收进行中的变更（spec 变更或 openspec change，自动判断）：文档代码对齐、测试全过、闸门检查，通过后存档清理。只做闸门，深审请点名 `[[code-review-expert]]` | `/yyyyy` | 点名唤醒 |
