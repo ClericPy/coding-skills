@@ -82,35 +82,16 @@
 
 ## 8 角色绑定清单
 
-每份交付附一块，缺项写「不适用＋原因」；字段含义见 `binding.md`：
-
-```text
-角色：<Role>
-identity: name / title / description(摘要 + 指针 + 附加行, ≤2000) / initialMessage / avatar / section
-instructions: description + optional extended/<Role>.md + source -> AGENTS.md / CLAUDE.md / instructions
-source: role-factory v<版本> · roles/<Role>.md
-intelligence: provider / model / effort / backupModels / account
-boundary: access / permission / computerUse / notifications
-capability: skills(revision) / MCP / browser profile
-memory: essential / searchable / tables / vault / API keys
-triggers: routine / webhook / await_event
-collaboration: channel / lead / channel instructions / tasks / messages
-delivery: artifacts / tools / self-check
-preconditions: tools / credentials / grouping / model-effort / degradation
-```
-
-- **允许 / 禁止** 用角色硬边界填，不另写一套。
+每份交付附一块，缺项写「不适用＋原因」；字段含义见 `binding.md`「交付模板」。
 - **前置条件**：缺工具 / 凭据 / 分组 / 模型时，写「报缺口停下」还是「降级继续」；不写死就会自己发明流程。
 - **平台取值**：具体值、默认值与谁能放宽见 `backends/<backend>.md`；没有的字段写「不适用」，不硬套。
 
 ## 9 create/update 参数
 
-| 通用参数 | 怎么给 |
+`name` / `title` / `description` / `initialMessage` 的命名、长度与默认值见 `binding.md`「字段完整性检查表（三态）」及 `backends/<backend>.md`「关键限制」。
+
+| 其余参数 | 怎么给 |
 | --- | --- |
-| `name` | 通用角色裸名 `<Role>`，仅项目副本加 `· <project>`（副本如 `QA · coding-skills`）；旧身 `· 待下线`；大小写敏感；见 §0；Multica 例外裸名 |
-| `title` | 极短职责，≤6 汉字，不复述 `name` |
-| `description` | 职责摘要（core 首个正文行）+ `完整规则见工作区 AGENTS.md` 指针 + 附加行（≤2000 字），默认单块；不含来源行 |
-| `initialMessage` | 仅 backend 要求时填；默认 backend 没有该字段就写「不适用」 |
 | `instructions` | description + 可选 `extended/<Role>.md` + 来源行（来源行最后）；长指令落点按 backend |
 | `section` | 通用角色（含 Leader / DevOps / QA）写 `通用`，项目副本写 `<project>`，退休身写 `待下线`；按 backend 的分组工具绑定 |
 | `model` / `effort` | 给建议值并说明理由，不替用户定 |
