@@ -83,6 +83,8 @@
 
 模糊的「搭团队」请求在原生预设上只给 Leader / DevOps / QA，不建总管 / 助理 / BB。
 
+团队交付不交 manifest：交 preset bundle + 九层绑定；manifest 的 captain / 成员表字段不适用。
+
 ## 建预设分步
 
 1. **查重**：`plugin_manager list_plugins` 找 `preset-<id>`；别用官方已占的 id（`standard` / `chat` / `ptc` / `minimal` / `cordis`）。

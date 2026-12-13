@@ -66,6 +66,7 @@ BODY_MAX_BYTES = 24_000
 # 拦在这里只会让「先跑测试再自检」必然变红。
 TEST_ARTIFACT_FILES = ("test_*.py", "*_test.py", "conftest.py", "test_scenarios.yaml")
 INDEX_PATTERN = re.compile(r"\./skills/([^/)\s]+)/SKILL\.md")
+NUMBERED_ITEM_PATTERN = re.compile(r"^(\d+)\.\s")
 # SKILL.md 里引用自带文件的两种写法（反引号与 markdown 链接），目标必须真实存在；
 # 含 `<...>` 的是模板占位符、`#` 之后是锚点、`./` 是等价前缀，判定前统一归一化
 POINTER_PATTERN = re.compile(
@@ -534,6 +535,25 @@ def check_skill_payload(skills_root: Path) -> list[Problem]:
     ]
 
 
+def check_test_numbering(skills_root: Path) -> list[Problem]:
+    """人读 TEST.md 的编号必须从 1 连续且不重复。"""
+    problems: list[Problem] = []
+    for test in sorted(skills_root.glob("*/TEST.md")):
+        numbers = [
+            int(match.group(1))
+            for line in test.read_text(encoding="utf-8").splitlines()
+            if (match := NUMBERED_ITEM_PATTERN.match(line))
+        ]
+        if numbers != list(range(1, len(numbers) + 1)):
+            problems.append(
+                Problem(
+                    ERROR,
+                    f"{test.relative_to(REPO_ROOT).as_posix()}: 编号必须从 1 连续，当前 {numbers}",
+                )
+            )
+    return problems
+
+
 def check_skill(skill: Skill) -> list[Problem]:
     """检查单个技能的 frontmatter 规范。"""
     return [
@@ -720,6 +740,7 @@ def main(argv: list[str] | None = None) -> int:
     problems.extend(check_readme_index(repo_root, skills))
     problems.extend(check_roles_template(repo_root))
     problems.extend(check_skill_payload(skills_root))
+    problems.extend(check_test_numbering(skills_root))
     # 行尾门禁只在真正的 git 工作区跑：测试会把仓库输入拷到临时目录，
     # 那里没有「工作区」契约，按文件系统默认换行写出的副本不该判红。
     if (repo_root / ".git").exists():

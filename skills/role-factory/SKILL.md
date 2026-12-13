@@ -2,7 +2,7 @@
 name: role-factory
 description: "创建或修改 Bot / Agent、按分组造一套角色、搭开发团队、按模板生成角色指令，或给某个 Bot 换届 / 复活 / 重生 / 转生 / 焕新 / 换代 / 重刷 / 交接换代，或看会话大小 / 看谁卡了 / 该不该换届时使用：先按 backend 列出现有角色查重，再备份旧指令、按项目裁剪、给模型与分组建议，产出可直接粘贴的 instructions、initialMessage（如 backend 要求）与角色绑定清单（带来源行）。默认通用，Openbot / DSH Bot / DSH 原生预设 / DSH AgentTeams 插件 / Multica / Orca 按 backend 引用（Orca 认 SOUL.md / item / chat / orchestration）；用户点名只要开发团队时按三人组出，不硬凑总管侧。仅用于角色分工；不要为代码审查、功能实现、跑测试或一般问答加载。"
 metadata:
-  version: "1.23.0"
+  version: "1.23.1"
 ---
 
 # 角色工厂（role-factory）
@@ -72,7 +72,7 @@ metadata:
 - **DevOps**：实现、修 Bug、自配环境与门禁。
 - **QA**：独立审查、对抗挑刺，只审不改；`code-review-expert`（提交前深审）与 `yyyyy`（验收闸门）归 QA。
 - **助理**：总管的下延之手，也接用户直派的非开发杂活；默认建，随项目扩展。
-- **BotBuilder**：建角色、换届、软删除、体检；默认先建，由它建其余；不接日常派活。
+- **BotBuilder**：建角色、换届、软删除（按 backend；Orca 无删除）、体检；默认先建，由它建其余；不接日常派活。
 
 ## 产物契约
 
@@ -84,8 +84,8 @@ metadata:
 
 ## 交付格式
 
-- 每份 instructions 单独一个代码块，块前写目标 name / title / section / model；backend 要求时另给 `initialMessage`。
-- 搭团队时另给**团队引用块**（manifest）：团队名、captain 侧职责、成员表（id / 中文 role / 模型 / 引用哪份角色原文 / 展开方式）、任务 DAG 骨架。只写引用，不复制角色正文；AgentTeams 插件的展开法与 profile 写法见 `references/backends/dsh-agent-teams-plugin.md`。
+- 每份 instructions 单独一个代码块，块前写目标 name / model；title / section / initialMessage 按 backend 三态写（不适用 / 未核对），不要编值。
+- 搭团队时另给**团队引用块**（manifest）：团队名、captain 侧职责、成员表（id / 中文 role / 模型 / 引用哪份角色原文 / 展开方式）、任务 DAG 骨架。只写引用，不复制角色正文；backend 没有 team 对象时按其团队表达交付，不硬套 manifest：原生预设交 preset bundle + 九层绑定，Orca 交角色套清单 + 项目锚点。AgentTeams 插件的展开法与 profile 写法见 `references/backends/dsh-agent-teams-plugin.md`。
 - 每份附角色绑定清单与分步调用清单；结尾列出：查重结论、备份路径、裁剪了哪几处、待决项；未核对时写「未核对（产出模式）」。
 
 ## 细节
