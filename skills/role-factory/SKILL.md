@@ -1,13 +1,13 @@
 ---
 name: role-factory
-description: "创建或修改 Bot / Agent、按分组造一套角色、搭开发团队、按模板生成角色指令，或给某个 Bot 换届 / 复活 / 重生 / 转生 / 焕新 / 换代 / 重刷 / 交接换代，或看会话大小 / 看谁卡了 / 该不该换届时使用：先按 backend 列出现有角色查重，再备份旧指令、按项目裁剪、给模型与分组建议，产出可直接粘贴的 instructions、initialMessage（如 backend 要求）与角色绑定清单（带来源行）。默认通用，Openbot / DSH / DSH AgentTeams / Multica 按 backend 引用；用户点名只要开发团队时按三人组出，不硬凑总管侧。仅用于角色分工；不要为代码审查、功能实现、跑测试或一般问答加载。"
+description: "创建或修改 Bot / Agent、按分组造一套角色、搭开发团队、按模板生成角色指令，或给某个 Bot 换届 / 复活 / 重生 / 转生 / 焕新 / 换代 / 重刷 / 交接换代，或看会话大小 / 看谁卡了 / 该不该换届时使用：先按 backend 列出现有角色查重，再备份旧指令、按项目裁剪、给模型与分组建议，产出可直接粘贴的 instructions、initialMessage（如 backend 要求）与角色绑定清单（带来源行）。默认通用，Openbot / DSH / DSH AgentTeams / Multica / Orca 按 backend 引用（Orca 认 SOUL.md / item / chat / orchestration）；用户点名只要开发团队时按三人组出，不硬凑总管侧。仅用于角色分工；不要为代码审查、功能实现、跑测试或一般问答加载。"
 metadata:
-  version: "1.21.1"
+  version: "1.22.0"
 ---
 
 # 角色工厂（role-factory）
 
-把「建 Bot / 改角色 / 搭团队」变成可复核的四步：查重 → 备份 → 裁剪 → 交付。交付物 = instructions + initialMessage（如 backend 要求）+ 角色绑定清单 + 分步调用清单；建/改由有权限的调用方执行。默认 backend 是 generic；用户明确说 Openbot 才读 `references/backends/openbot.md`，DSH legacy 读 `references/backends/dsh.md`，DSH AgentTeams（`dsh-agent-teams` 插件，队长 + 成员）读 `references/backends/dsh-agent-teams.md`，Multica 读 `references/backends/multica.md`。
+把「建 Bot / 改角色 / 搭团队」变成可复核的四步：查重 → 备份 → 裁剪 → 交付。交付物 = instructions + initialMessage（如 backend 要求）+ 角色绑定清单 + 分步调用清单；建/改由有权限的调用方执行。默认 backend 是 generic；用户明确说 Openbot 才读 `references/backends/openbot.md`，DSH legacy 读 `references/backends/dsh.md`，DSH AgentTeams（`dsh-agent-teams` 插件，队长 + 成员）读 `references/backends/dsh-agent-teams.md`，Multica 读 `references/backends/multica.md`，Orca（SOUL.md / item / chat / orchestration）读 `references/backends/orca.md`。
 
 ## 何时用
 
@@ -98,6 +98,7 @@ metadata:
 - Multica 工具与限制（无 title / section、description ≤255、squad 路由 Leader）→ `references/backends/multica.md`
 - DSH legacy 工具与路径 → `references/backends/dsh.md`
 - DSH AgentTeams（captain + 成员、executionPrompt 内联、团队引用块与 profile）→ `references/backends/dsh-agent-teams.md`
+- Orca（chat 隔离、一项目一套角色、SOUL 唯一真源、bot / chat 只增不删、item 映射与平台段）→ `references/backends/orca.md`
 - 建单粒度与抑制增殖（Epic / Feature / Story / Sub-task，含 `[[grill-me]]` 的 DoR 门、INVEST 闸门、默认评论与举证）→ `references/roles/Leader.md` 的「拆单与抑制增殖」、`references/roles/总管.md` 的「接单与派活」、`references/backends/multica.md` 的「建单粒度」小节与「派活载体」、`references/sub-issues.md` 的三条拆单测试
 - 等待与提醒（四种事实源、先挂等待再派活、唤醒指令四要素、清理）→ `references/roles/Leader.md` 的「团队调度」、`references/backends/multica.md` 的「等待与提醒（wakeup）」
 - 六份角色原文 → `references/roles/总管.md`、`references/roles/Leader.md`、`references/roles/DevOps.md`、`references/roles/QA.md`、`references/roles/助理.md`、`references/roles/BotBuilder.md`；改角色内容只改这些文件，再跑 `scripts/build_roles.py` 重新生成根目录 `TEMPLATE-roles.md`。

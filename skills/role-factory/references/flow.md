@@ -2,7 +2,7 @@
 
 ## 0 backend 与命名
 
-- **backend**：默认 generic（`backends/default.md`）；用户明确说 Openbot 才读 `backends/openbot.md`；DSH legacy 读 `backends/dsh.md`；DSH AgentTeams（`dsh-agent-teams` 插件）读 `backends/dsh-agent-teams.md`；Multica 读 `backends/multica.md`。工具名、字段限制、调用顺序都在 backend 文件，本文件只写通用动作。
+- **backend**：默认 generic（`backends/default.md`）；用户明确说 Openbot 才读 `backends/openbot.md`；DSH legacy 读 `backends/dsh.md`；DSH AgentTeams（`dsh-agent-teams` 插件）读 `backends/dsh-agent-teams.md`；Multica 读 `backends/multica.md`；Orca 读 `backends/orca.md`。工具名、字段限制、调用顺序都在 backend 文件，本文件只写通用动作。
 - **name（严格，大小写敏感）**：默认 `<Role>`（通用角色裸名，如 `QA`、`Leader`——「通用」只有一个，不加后缀），仅项目副本加 `· <project>`（如 `QA · coding-skills`，`<project>` 取副本所属分组名，英文小写 kebab）；`<project>-<Role>` 只留作旧身迁移说明，不再作新建格式。新增角色先由用户拍板定名并定它属通用还是项目，再按同一格式加入 `scripts/build_roles.py` 的 `ROLE_ORDER` 与 README 技能表。不匹配就报错并给合规候选，不自动改名；用户坚持自定义名时需显式确认并记录。Multica 例外：裸名 `<Role>`，见 `backends/multica.md`。
 - **title**：给人看的极短职责，≤6 汉字，不复述 `name`（如「接单分派核验」「独立审查」「实现提交运维」）；**section**：分组名，取值只有三种——`通用`（通用角色，含 Leader / DevOps / QA）、`<project>`（该项目副本）、`待下线`（退休身）；`name` 的后半段与 `section` 取同一个词，不另起修饰名。
 - **频道**：建团队流程**不建**（硬禁止）；仅用户点名「要群 / 频道」时建，建前说明成本并等确认。理由与流程见 §13。
@@ -100,7 +100,7 @@
 | `memory` / `tables` / `vault` / `api keys` | 按记忆与数据清单；上限与跨 agent 能力见 backend |
 | `triggers` / `collaboration` / `delivery` | 不适用写原因；支持范围见 backend |
 
-调用顺序按 backend：Openbot 见 `backends/openbot.md` 的「建角色分步」；DSH 见 `backends/dsh.md`；Multica 见 `backends/multica.md`；默认 backend 按调用方自己的 create / update / group / install 顺序。本技能只给参数与清单，不调用建 / 改工具。
+调用顺序按 backend：Openbot 见 `backends/openbot.md` 的「建角色分步」；DSH 见 `backends/dsh.md`；Multica 见 `backends/multica.md`；Orca 见 `backends/orca.md` 的「建角色分步」；默认 backend 按调用方自己的 create / update / group / install 顺序。本技能只给参数与清单，不调用建 / 改工具。
 
 ## 10 生成时附加的一条（写操作先在临时目录）
 
