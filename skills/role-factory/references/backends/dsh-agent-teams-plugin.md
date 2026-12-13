@@ -1,7 +1,7 @@
-# DSH AgentTeams backend（captain + members）
+# DSH AgentTeams 插件 backend（captain + members）
 
 适用：装了 `dsh-agent-teams` 的 DeepSeek Harness 会话。当前会话就是 captain（队长），成员是可续聊子 agent；**一个会话同一时间只有一个活动团队**。
-不适用：DSH legacy Bot（`dsh.md`）、Openbot（`openbot.md`）、Multica（`multica.md`）。
+不适用：DSH Bot（legacy，`dsh-bot.md`）、DSH 原生预设（`dsh-presets.md`）、Openbot（`openbot.md`）、Multica（`multica.md`）。
 
 本平台的团队不是「总管 + 助理 + BotBuilder + 开发三人组」的默认集合，而是 **captain + 成员**：总管职责与 Leader 的派活面收进 captain，Leader 的判断面与 DevOps / QA 变成成员。少建总管、助理、BotBuilder 不是缺项，是权限决定的。
 

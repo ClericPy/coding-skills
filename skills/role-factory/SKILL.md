@@ -1,13 +1,13 @@
 ---
 name: role-factory
-description: "创建或修改 Bot / Agent、按分组造一套角色、搭开发团队、按模板生成角色指令，或给某个 Bot 换届 / 复活 / 重生 / 转生 / 焕新 / 换代 / 重刷 / 交接换代，或看会话大小 / 看谁卡了 / 该不该换届时使用：先按 backend 列出现有角色查重，再备份旧指令、按项目裁剪、给模型与分组建议，产出可直接粘贴的 instructions、initialMessage（如 backend 要求）与角色绑定清单（带来源行）。默认通用，Openbot / DSH / DSH AgentTeams / Multica / Orca 按 backend 引用（Orca 认 SOUL.md / item / chat / orchestration）；用户点名只要开发团队时按三人组出，不硬凑总管侧。仅用于角色分工；不要为代码审查、功能实现、跑测试或一般问答加载。"
+description: "创建或修改 Bot / Agent、按分组造一套角色、搭开发团队、按模板生成角色指令，或给某个 Bot 换届 / 复活 / 重生 / 转生 / 焕新 / 换代 / 重刷 / 交接换代，或看会话大小 / 看谁卡了 / 该不该换届时使用：先按 backend 列出现有角色查重，再备份旧指令、按项目裁剪、给模型与分组建议，产出可直接粘贴的 instructions、initialMessage（如 backend 要求）与角色绑定清单（带来源行）。默认通用，Openbot / DSH Bot / DSH 原生预设 / DSH AgentTeams 插件 / Multica / Orca 按 backend 引用（Orca 认 SOUL.md / item / chat / orchestration）；用户点名只要开发团队时按三人组出，不硬凑总管侧。仅用于角色分工；不要为代码审查、功能实现、跑测试或一般问答加载。"
 metadata:
-  version: "1.22.0"
+  version: "1.23.0"
 ---
 
 # 角色工厂（role-factory）
 
-把「建 Bot / 改角色 / 搭团队」变成可复核的四步：查重 → 备份 → 裁剪 → 交付。交付物 = instructions + initialMessage（如 backend 要求）+ 角色绑定清单 + 分步调用清单；建/改由有权限的调用方执行。默认 backend 是 generic；用户明确说 Openbot 才读 `references/backends/openbot.md`，DSH legacy 读 `references/backends/dsh.md`，DSH AgentTeams（`dsh-agent-teams` 插件，队长 + 成员）读 `references/backends/dsh-agent-teams.md`，Multica 读 `references/backends/multica.md`，Orca（SOUL.md / item / chat / orchestration）读 `references/backends/orca.md`。
+把「建 Bot / 改角色 / 搭团队」变成可复核的四步：查重 → 备份 → 裁剪 → 交付。交付物 = instructions + initialMessage（如 backend 要求）+ 角色绑定清单 + 分步调用清单；建/改由有权限的调用方执行。默认 backend 是 generic；用户明确说 Openbot 才读 `references/backends/openbot.md`，DSH Bot（legacy，`list_bots` / `create_bot`）读 `references/backends/dsh-bot.md`，DSH 原生预设（Agent Presets + Agent Team，`plugin_manager` 装 bundle）读 `references/backends/dsh-presets.md`，DSH AgentTeams 插件（`dsh-agent-teams`，captain + 成员）读 `references/backends/dsh-agent-teams-plugin.md`，Multica 读 `references/backends/multica.md`，Orca（SOUL.md / item / chat / orchestration）读 `references/backends/orca.md`。
 
 ## 何时用
 
@@ -24,12 +24,12 @@ metadata:
 ## 权力边界
 
 - 只有具备建/改权限的调用方能 create / update；本技能只出参数与绑定清单，不调用这两个动作。
-- 不替用户决定用哪个模型、要不要覆盖、要不要加自定义角色：给建议并标【推荐】，等用户点头。**默认集合只兜底模糊请求**：只说「搭团队」时给总管 + 助理 + BotBuilder（指明项目再加 Leader / DevOps / QA），不再问「建几个」「建不建助理 / BB」；用户明说要「开发团队 / 开发三人组」时只给 Leader + DevOps + QA（本条覆写前一句的追加规则），不再追问总管侧三职；AgentTeams 走 backend，不适用本段。
+- 不替用户决定用哪个模型、要不要覆盖、要不要加自定义角色：给建议并标【推荐】，等用户点头。**默认集合只兜底模糊请求**：只说「搭团队」时给总管 + 助理 + BotBuilder（指明项目再加 Leader / DevOps / QA），不再问「建几个」「建不建助理 / BB」；用户明说要「开发团队 / 开发三人组」时只给 Leader + DevOps + QA（本条覆写前一句的追加规则），不再追问总管侧三职；AgentTeams 插件与原生预设走 backend，不适用本段。
 - 覆盖旧 instructions 不可逆：先备份、先说明「会替换全部指令」、拿到确认才动。
 
 ## 建序（0）
 
-**一次调用建全**：默认先建 BotBuilder，其余角色由 BB 按本技能建团队流程创建；无 BB 落点时按对应清单直接建。
+**一次调用建全**：默认先建 BotBuilder，其余角色由 BB 按本技能建团队流程创建；原生预设与 AgentTeams 插件没有 BB 路径，按对应清单直接建。
 
 建团队的成员清单、退化与停止条件、频道创建及消息边界，统一见 `references/flow.md` §13。
 
@@ -50,9 +50,9 @@ metadata:
 
 层内按 `references/flow.md` §14「需求开发闭环」推进：需求澄清 → 需求评审 → 方案设计 → 架构分析 → 实现 → 验收 → 修复 → 回归验证。
 
-**默认集合（仅模糊请求）**：总管 + 助理 + BotBuilder 一次建齐；用户指明某个工作目录 / 项目要开发团队时，再追加 Leader + DevOps + QA。这是追加规则：明说要「开发团队 / 开发三人组」时由下一段点单条覆写；AgentTeams 走 backend，不适用本段。少建的那半边没有落点，用户还得回来补。
+**默认集合（仅模糊请求）**：总管 + 助理 + BotBuilder 一次建齐；用户指明某个工作目录 / 项目要开发团队时，再追加 Leader + DevOps + QA。这是追加规则：明说要「开发团队 / 开发三人组」时由下一段点单条覆写；AgentTeams 插件与原生预设走 backend，不适用本段。少建的那半边没有落点，用户还得回来补。
 
-**例外按用户点单**：用户明说要「开发团队 / 开发三人组」时只建 Leader + DevOps + QA（本条覆写上一段的追加规则），总管侧三职不硬凑（用户的会话可以自己接单）；编码任务不需要助理与 BotBuilder。AgentTeams 上总管与 Leader 的派活面收进 captain、判断面与 DevOps / QA 变成成员，默认不建总管 / 助理 / BB 成员（助理仅用户点名时建，且不能开单 / 改代码），见 `references/backends/dsh-agent-teams.md`。
+**例外按用户点单**：用户明说要「开发团队 / 开发三人组」时只建 Leader + DevOps + QA（本条覆写上一段的追加规则），总管侧三职不硬凑（用户的会话可以自己接单）；编码任务不需要助理与 BotBuilder。AgentTeams 插件上总管与 Leader 的派活面收进 captain、判断面与 DevOps / QA 变成成员，默认不建总管 / 助理 / BB 成员（助理仅用户点名时建，且不能开单 / 改代码），见 `references/backends/dsh-agent-teams-plugin.md`；原生预设上 Leader 做根会话、DevOps / QA 做子预设，见 `references/backends/dsh-presets.md`。
 
 隔离：共用决策对象，隔离执行对象——上下文按任务隔离，同一批角色可跨项目复用，不必每个项目各造一套；只有需要按项目裁剪指令（同一角色在不同项目要不同提示词）时才复制独立副本。跨项目契约（字段改名、新增字段、枚举变化、接口语义）由总管拉各项目 Leader 对齐，并指定一人主笔。
 
@@ -85,7 +85,7 @@ metadata:
 ## 交付格式
 
 - 每份 instructions 单独一个代码块，块前写目标 name / title / section / model；backend 要求时另给 `initialMessage`。
-- 搭团队时另给**团队引用块**（manifest）：团队名、captain 侧职责、成员表（id / 中文 role / 模型 / 引用哪份角色原文 / 展开方式）、任务 DAG 骨架。只写引用，不复制角色正文；AgentTeams 的展开法与 profile 写法见 `references/backends/dsh-agent-teams.md`。
+- 搭团队时另给**团队引用块**（manifest）：团队名、captain 侧职责、成员表（id / 中文 role / 模型 / 引用哪份角色原文 / 展开方式）、任务 DAG 骨架。只写引用，不复制角色正文；AgentTeams 插件的展开法与 profile 写法见 `references/backends/dsh-agent-teams-plugin.md`。
 - 每份附角色绑定清单与分步调用清单；结尾列出：查重结论、备份路径、裁剪了哪几处、待决项；未核对时写「未核对（产出模式）」。
 
 ## 细节
@@ -96,8 +96,9 @@ metadata:
 - 默认通用 backend 的缺口口径 → `references/backends/default.md`
 - Openbot 工具与限制 → `references/backends/openbot.md`
 - Multica 工具与限制（无 title / section、description ≤255、squad 路由 Leader）→ `references/backends/multica.md`
-- DSH legacy 工具与路径 → `references/backends/dsh.md`
-- DSH AgentTeams（captain + 成员、executionPrompt 内联、团队引用块与 profile）→ `references/backends/dsh-agent-teams.md`
+- DSH Bot（legacy，`list_bots` / `create_bot` / `state.json` / 换届 / 体检）→ `references/backends/dsh-bot.md`
+- DSH 原生预设与 Agent Team（`plugin_manager` 装 `preset-<id>`、`agent_preset` 委派、`team_task_*` 任务板、三人组落点）→ `references/backends/dsh-presets.md`
+- DSH AgentTeams 插件（captain + 成员、executionPrompt 内联、团队引用块与 profile）→ `references/backends/dsh-agent-teams-plugin.md`
 - Orca（chat 隔离、一项目一套角色、SOUL 唯一真源、bot / chat 只增不删、item 映射与平台段）→ `references/backends/orca.md`
 - 建单粒度与抑制增殖（Epic / Feature / Story / Sub-task，含 `[[grill-me]]` 的 DoR 门、INVEST 闸门、默认评论与举证）→ `references/roles/Leader.md` 的「拆单与抑制增殖」、`references/roles/总管.md` 的「接单与派活」、`references/backends/multica.md` 的「建单粒度」小节与「派活载体」、`references/sub-issues.md` 的三条拆单测试
 - 等待与提醒（四种事实源、先挂等待再派活、唤醒指令四要素、清理）→ `references/roles/Leader.md` 的「团队调度」、`references/backends/multica.md` 的「等待与提醒（wakeup）」

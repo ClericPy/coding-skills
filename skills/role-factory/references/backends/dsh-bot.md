@@ -1,6 +1,6 @@
-# DSH backend（legacy）
+# DSH Bot backend（legacy）
 
-主流程见 `../flow.md`；本文件保留 DSH 的工具名、路径与旧口径。新项目默认 Openbot，只有用户明确要求或迁移旧 Bot 时才走这里。
+主流程见 `../flow.md`；本文件保留 DSH Bot 的工具名、路径与旧口径。只有用户明确要求或迁移旧 Bot 时才走这里；当前官方机制是 Agent 预设（`dsh-presets.md`），第三方团队插件见 `dsh-agent-teams-plugin.md`。
 
 ## 工具映射
 

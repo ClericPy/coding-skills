@@ -2,14 +2,14 @@
 
 ## 0 backend 与命名
 
-- **backend**：默认 generic（`backends/default.md`）；用户明确说 Openbot 才读 `backends/openbot.md`；DSH legacy 读 `backends/dsh.md`；DSH AgentTeams（`dsh-agent-teams` 插件）读 `backends/dsh-agent-teams.md`；Multica 读 `backends/multica.md`；Orca 读 `backends/orca.md`。工具名、字段限制、调用顺序都在 backend 文件，本文件只写通用动作。
+- **backend**：默认 generic（`backends/default.md`）；用户明确说 Openbot 才读 `backends/openbot.md`；DSH Bot（legacy）读 `backends/dsh-bot.md`；DSH 原生预设（Agent Presets + Agent Team）读 `backends/dsh-presets.md`；DSH AgentTeams 插件读 `backends/dsh-agent-teams-plugin.md`；Multica 读 `backends/multica.md`；Orca 读 `backends/orca.md`。工具名、字段限制、调用顺序都在 backend 文件，本文件只写通用动作。
 - **name（严格，大小写敏感）**：默认 `<Role>`（通用角色裸名，如 `QA`、`Leader`——「通用」只有一个，不加后缀），仅项目副本加 `· <project>`（如 `QA · coding-skills`，`<project>` 取副本所属分组名，英文小写 kebab）；`<project>-<Role>` 只留作旧身迁移说明，不再作新建格式。新增角色先由用户拍板定名并定它属通用还是项目，再按同一格式加入 `scripts/build_roles.py` 的 `ROLE_ORDER` 与 README 技能表。不匹配就报错并给合规候选，不自动改名；用户坚持自定义名时需显式确认并记录。Multica 例外：裸名 `<Role>`，见 `backends/multica.md`。
 - **title**：给人看的极短职责，≤6 汉字，不复述 `name`（如「接单分派核验」「独立审查」「实现提交运维」）；**section**：分组名，取值只有三种——`通用`（通用角色，含 Leader / DevOps / QA）、`<project>`（该项目副本）、`待下线`（退休身）；`name` 的后半段与 `section` 取同一个词，不另起修饰名。
 - **频道**：建团队流程**不建**（硬禁止）；仅用户点名「要群 / 频道」时建，建前说明成本并等确认。理由与流程见 §13。
 - **退休名**：`<Role> · 待下线`（section 取「待下线」），不再用 `retired-*` 写法；旧身先按它所在分组改成这个，再挪「待下线」。名字已被占（同一角色连续换届、旧身未删）时按 §1 问用户，不自动加序号。
 - **description**：职责摘要 + `完整规则见工作区 AGENTS.md` 指针 + 「临时目录」附加行，≤2000 字（本技能通用上限）；摘要取 core 首个正文行，不另写；backend 有更小限制时以 backend 为准。
 - **core + extras**：`roles/<Role>.md` 是 core，加附加行后作为 `description`；`instructions` = description + 可选 `roles/extended/<Role>.md` + 来源行（来源行最后）。extras 可选，不影响 core 单块独立可用。
-- **旧名迁移**：`退休·总管`、`Name 总管` 等不符合新格式的旧名只在 DSH legacy 下临时保留（`总管` 本身已合规，不属此类）；新建/换届默认用严格名。
+- **旧名迁移**：`退休·总管`、`Name 总管` 等不符合新格式的旧名只在 DSH Bot（legacy）下临时保留（`总管` 本身已合规，不属此类）；新建/换届默认用严格名。
 
 ### 语言白名单（判定依据＝用户对话语言）
 
@@ -100,7 +100,7 @@
 | `memory` / `tables` / `vault` / `api keys` | 按记忆与数据清单；上限与跨 agent 能力见 backend |
 | `triggers` / `collaboration` / `delivery` | 不适用写原因；支持范围见 backend |
 
-调用顺序按 backend：Openbot 见 `backends/openbot.md` 的「建角色分步」；DSH 见 `backends/dsh.md`；Multica 见 `backends/multica.md`；Orca 见 `backends/orca.md` 的「建角色分步」；默认 backend 按调用方自己的 create / update / group / install 顺序。本技能只给参数与清单，不调用建 / 改工具。
+调用顺序按 backend：Openbot 见 `backends/openbot.md` 的「建角色分步」；DSH Bot 见 `backends/dsh-bot.md`；DSH 原生预设见 `backends/dsh-presets.md` 的「建预设分步」；DSH AgentTeams 插件见 `backends/dsh-agent-teams-plugin.md`；Multica 见 `backends/multica.md`；Orca 见 `backends/orca.md` 的「建角色分步」；默认 backend 按调用方自己的 create / update / group / install 顺序。本技能只给参数与清单，不调用建 / 改工具。
 
 ## 10 生成时附加的一条（写操作先在临时目录）
 
@@ -150,15 +150,17 @@
 
 用户说「给这个项目搭个开发团队」「建一套角色」时，按本节建全，不要退回最小团队口径。
 
-1. **默认集合**：总管 + 助理 + BotBuilder（通用角色）；用户指明某个工作目录 / 项目要开发团队时，追加 Leader + DevOps + QA。三人默认是通用身，跨项目复用同一批 agent，项目内用 backend 的分组工具绑成团队；只有需要按项目差异化指令时才复制独立副本，section 取该项目分组名。默认集合只兜底模糊请求：少建的那半边没有落点，用户还得回来补。Leader 是该项目的唯一对外接口：总管只对接它，项目内开发派活由它下发给 DevOps / QA。
-2. **用户点单优先**（本条覆写第 1 条的追加规则）：明说要「开发团队 / 开发三人组」时只给 Leader + DevOps + QA，不硬凑总管 / 助理 / BotBuilder；编码任务不需要助理与 BB，总管职责可由用户的会话代（captain 侧须装总管指令，见 `backends/dsh-agent-teams.md`）。要省人就按活裁：只「实现 + 验收」给 DevOps + QA，只「实现」给 DevOps 并把验收人写用户本人；省了谁就在交付里写「谁补位、谁验收」，不静默缺项。
-3. **AgentTeams 例外**（覆写前两条）：backend 为 `dsh-agent-teams` 时没有总管成员与 BB，captain 收总管职责 + Leader 派活面，默认成员只有 `expert`（Leader 判断面）/ `devops` / `qa`；用户点名助理才建（助理不能开单、不能改代码），按 `backends/dsh-agent-teams.md` 的团队引用块建。
-4. **建序（自举）**：默认集合先建 BotBuilder，其余角色由 BB 按 §1–§3 与 backend 分步建；调用方只建 BB 并盯交付。用户点单开发团队或 backend 为 AgentTeams 时没有 BB 这条路径，按清单直接建，交付注明「未自举」。
-5. **退化路径写死**：调用方无建权限 ⇒ 自己按清单把全部角色建完，交付里注明「未自举」；BB 建失败或用户未启用 BB ⇒ 停在「总管 + 缺口报告」（已建哪些、缺哪些、原因），不静默降级成最小团队；用户本来只要开发团队时不适用本条。
+1. **默认集合**：总管 + 助理 + BotBuilder（通用角色）；用户指明某个工作目录 / 项目要开发团队时，追加 Leader + DevOps + QA。三人默认是通用身，跨项目复用同一批 agent，项目内用 backend 的分组工具绑成团队；只有需要按项目差异化指令时才复制独立副本，section 取该项目分组名。默认集合只兜底模糊请求：少建的那半边没有落点，用户还得回来补。Leader 是该项目的唯一对外接口：总管只对接它，项目内开发派活由它下发给 DevOps / QA。原生预设不建总管 / 助理 / BB，也不用分组工具，见第 3 条。
+2. **用户点单优先**（本条覆写第 1 条的追加规则）：明说要「开发团队 / 开发三人组」时只给 Leader + DevOps + QA，不硬凑总管 / 助理 / BotBuilder；编码任务不需要助理与 BB，总管职责可由用户的会话代（AgentTeams 插件上 captain 侧须装总管指令，见 `backends/dsh-agent-teams-plugin.md`；原生预设上由根会话代，见 `backends/dsh-presets.md`）。要省人就按活裁：只「实现 + 验收」给 DevOps + QA，只「实现」给 DevOps 并把验收人写用户本人；省了谁就在交付里写「谁补位、谁验收」，不静默缺项。
+3. **backend 例外：AgentTeams 插件 / 原生预设**（覆写第 1 条与点单规则中与之冲突的默认集合、BB 自举、分组与团队引用块要求）：
+   - **AgentTeams 插件**：backend 为 `dsh-agent-teams-plugin` 时没有总管成员与 BB，captain 收总管职责 + Leader 派活面，默认成员只有 `expert`（Leader 判断面）/ `devops` / `qa`；用户点名助理才建（助理不能开单、不能改代码），按 `backends/dsh-agent-teams-plugin.md` 的团队引用块建。
+   - **原生预设**：backend 为 `dsh-presets` 时没有总管 / 助理 / BB 预设，也没有分组工具与团队引用块；根会话 = Leader（用户自己接单时根会话按总管），默认只建 Leader / DevOps / QA；无 BB 自举，交付 preset bundle + 九层绑定，分组写「不适用」。
+4. **建序（自举）**：默认集合先建 BotBuilder，其余角色由 BB 按 §1–§3 与 backend 分步建；调用方只建 BB 并盯交付。用户点单开发团队、backend 为 AgentTeams 插件或原生预设时没有 BB 这条路径，按清单直接建，交付注明「未自举」。
+5. **退化路径写死**：调用方无建权限 ⇒ 自己按清单把全部角色建完，交付里注明「未自举」；BB 建失败或用户未启用 BB ⇒ 停在「总管 + 缺口报告」（已建哪些、缺哪些、原因），不静默降级成最小团队；用户本来只要开发团队时不适用本条；原生预设无 BB，按第 3 条处理。
 6. **分组**：通用角色（含 Leader / DevOps / QA）落「通用」，项目副本落 `<project>`；分组名与项目副本名的后半段同源、随对话语言翻译（白名单见 §0）。backend 没有分组工具时写「不适用」并说明用什么替代表达团队（见 backend 文件）。
 7. **不建频道**：本节流程里不调 `create_channel`。只有用户点名「要一个群 / 频道」时才建，且建前必须说明「频道的所有成员都会各读一遍，成本翻倍」并等用户确认。理由：一次发送全员各读一遍，白烧 token；历史教训：2026-11-27 团队首次组建时按旧版分步把建频道当必做步骤，默认建了频道，属错误操作。
 8. **不往频道发**：任务、交付块、验收结论都不发频道；流转只有「用户 ↔ 总管 ↔ 单个角色」三跳。
-9. **交付核对**：逐个角色按 §8 交绑定清单（字段三态见 `binding.md`），缺项写「不适用＋原因」；搭团队时另交团队引用块（manifest），只写引用不复制正文；结尾报「建了几个、落在哪个分组、缺什么、待用户做什么」。
+9. **交付核对**：逐个角色按 §8 交绑定清单（字段三态见 `binding.md`），缺项写「不适用＋原因」；搭团队时另交团队引用块（manifest），只写引用不复制正文（原生预设交 preset bundle + 九层绑定，不交团队引用块）；结尾报「建了几个、落在哪个分组、缺什么、待用户做什么」。
 
 ## 14 需求开发闭环
 
@@ -176,7 +178,7 @@
 
 轮次：1→2→3→4→6→（有未修项）7→8→回 6（Blocker / Major 重开新一轮两关，Minor 单点确认）；全部通过→5 提交→9 复审。多轮只在 6↔7↔8 之间转，不进 1–3（范围变更除外）。A 档第 2 步是自评一句、写在交付首行，不单独起轮；B/C 档未获用户确认需求前不得进第 3 步。
 
-**项目内路由**：总管只把需求交给该项目的 Leader；Leader 按上面九步派 DevOps / QA 并收结论，跨项目契约、范围变更、需用户拍板回总管。Leader 不可用时总管可直接派，并写明原因。AgentTeams 上该分层坍缩为 captain 单层，见 `backends/dsh-agent-teams.md`。
+**项目内路由**：总管只把需求交给该项目的 Leader；Leader 按上面九步派 DevOps / QA 并收结论，跨项目契约、范围变更、需用户拍板回总管。Leader 不可用时总管可直接派，并写明原因。AgentTeams 插件上该分层坍缩为 captain 单层，见 `backends/dsh-agent-teams-plugin.md`；原生预设上 Leader 是根会话、DevOps / QA 是子预设，见 `backends/dsh-presets.md`。
 
 **修复循环**：验收 = 先 `[[yyyyy]]` 闸门、再 `[[code-review-expert]]` 深审；有 Blocker / Major → 7 修复 → 8 单点确认修复点，然后重开 6 的完整两关（新的一轮）。Minor（措辞、行号偏差、文案微调）不重开轮次：同一轮改掉，验收方只单点确认那几行。轮次口径：一轮 = 一份完整清单（闸门 + 深审）；初验算第 1 轮，Blocker / Major 修复后重开即下一轮；上限 3 轮（即 3 份完整清单）；第 3 轮仍有 Blocker 即停上报，出「未收敛报告」（已用轮次 / 剩余 Blocker / 每条的最后一次修复提交 / 下一步选项），由总管判断拆单、换人还是上报用户，不自动续轮。同一个 Blocker 连续 2 轮未修净即停，先查根因，不自动进入第 3 轮。每次停下都报「已花轮次 + 剩余项 + 选项」。
 
