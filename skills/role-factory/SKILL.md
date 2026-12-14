@@ -2,7 +2,7 @@
 name: role-factory
 description: "创建或修改 Bot / Agent、按分组造一套角色、搭开发团队、按模板生成角色指令，或给某个 Bot 换届 / 复活 / 重生 / 转生 / 焕新 / 换代 / 重刷 / 交接换代，或看会话大小 / 看谁卡了 / 该不该换届时使用：先按 backend 列出现有角色查重，再备份旧指令、按项目裁剪、给模型与分组建议，产出可直接粘贴的 instructions、initialMessage（如 backend 要求）与角色绑定清单（带来源行）。默认通用，Openbot / DSH Bot / DSH 原生预设 / DSH AgentTeams 插件 / Multica / Orca 按 backend 引用（Orca 认 SOUL.md / item / chat / orchestration）；用户点名只要开发团队时按三人组出，不硬凑总管侧。仅用于角色分工；不要为代码审查、功能实现、跑测试或一般问答加载。"
 metadata:
-  version: "1.23.1"
+  version: "1.23.3"
 ---
 
 # 角色工厂（role-factory）
@@ -52,7 +52,7 @@ metadata:
 
 **默认集合（仅模糊请求）**：总管 + 助理 + BotBuilder 一次建齐；用户指明某个工作目录 / 项目要开发团队时，再追加 Leader + DevOps + QA。这是追加规则：明说要「开发团队 / 开发三人组」时由下一段点单条覆写；AgentTeams 插件与原生预设走 backend，不适用本段。少建的那半边没有落点，用户还得回来补。
 
-**例外按用户点单**：用户明说要「开发团队 / 开发三人组」时只建 Leader + DevOps + QA（本条覆写上一段的追加规则），总管侧三职不硬凑（用户的会话可以自己接单）；编码任务不需要助理与 BotBuilder。AgentTeams 插件上总管与 Leader 的派活面收进 captain、判断面与 DevOps / QA 变成成员，默认不建总管 / 助理 / BB 成员（助理仅用户点名时建，且不能开单 / 改代码），见 `references/backends/dsh-agent-teams-plugin.md`；原生预设上 Leader 做根会话、DevOps / QA 做子预设，见 `references/backends/dsh-presets.md`。
+**例外按用户点单**：用户明说要「开发团队 / 开发三人组」时只建 Leader + DevOps + QA（本条覆写上一段的追加规则），总管侧三职不硬凑（用户的会话可以自己接单）；编码任务不需要助理与 BotBuilder。AgentTeams 插件上总管与 Leader 的派活面收进 captain、判断面与 DevOps / QA 变成成员，默认不建总管 / 助理 / BB 成员（助理仅用户点名时建，且不能开单 / 改代码），见 `references/backends/dsh-agent-teams-plugin.md`；原生预设上 Leader 做根会话、DevOps / QA 做子预设，一套跨项目复用、默认仍 `standard`，见 `references/backends/dsh-presets.md`。
 
 隔离：共用决策对象，隔离执行对象——上下文按任务隔离，同一批角色可跨项目复用，不必每个项目各造一套；只有需要按项目裁剪指令（同一角色在不同项目要不同提示词）时才复制独立副本。跨项目契约（字段改名、新增字段、枚举变化、接口语义）由总管拉各项目 Leader 对齐，并指定一人主笔。
 

@@ -5,6 +5,10 @@
 
 ## 未发布
 
+- **23:22** `docs:` role-factory 1.23.2 → **1.23.3** 补 Leader 内置命令：Leader 预设加 `command-goal` + `tool-goal`（`/goal`）与 `planning` 组（`/plan`、`exit_plan_mode`），连同已有 `command-compact`（`/compact`）；DevOps / QA 子预设不挂 human command。示例与文档同步，实际 bundle 0.1.2 重装。按 CRE 复审修正：0.1.2 的卡片与 `/compact` / `/goal` / `/plan` 验收标「未核对」；建预设验收步骤补三命令；Spec 版本改 0.1.2；「只有 Leader」限定为本套三预设。验证：`validate.py --strict` 8 技能 0 error 0 warning；`pytest` 70 passed / 3 skipped / 14 subtests；bundle install applied，leader / devops / qa active。
+
+- **21:30** `docs:` role-factory 1.23.1 → **1.23.2** 按用户口径修 DSH 预设：①只有 Leader 挂 `tool-ask-user`，DevOps / QA 移除（live child 调 `ask_user_question` 会被 `DELEGATED_CALLER` 拒，未决决定写进最终结果）；②Leader 的 compaction 补 `command-compact`（`/compact`），子预设只自动压缩；③文档明示预设是会话模式、一套跨项目复用、默认仍 `standard`；④示例同步，实际 bundle 升 0.1.1 并重装。验证：`validate.py --strict` 8 技能 0 error 0 warning；`pytest` 70 passed / 3 skipped / 14 subtests；`git diff --check` clean；`@local/dsh-team-presets` 0.1.1 重装 `application: applied`，leader / devops / qa 三行 active。
+
 - **01:34** `docs:` role-factory 1.23.0 → **1.23.1** 修二次 CRE 审（Orca 能力 / manifest / TEST 编号）：①Orca：BotBuilder 无软删除、项目套退休名保留项目后缀、`orca bot list` 不含目录时回退列 `~/.orca/bots/`、item 状态合法值标未核对；②manifest：`SKILL.md` / `flow.md` 给原生预设与 Orca 例外，Orca 增「团队表达」段，`dsh-presets.md` 明示不交 manifest；③`TEST.md` 删掉重复的第 18 条，`scripts/validate.py` 新增 TEST 编号连续性检查；④交付块 title / section 按 backend 三态写；⑤`CHANGELOG` 的「设置页只读」改为「按 UI 包 README 只读（上游另有说法，未核对）」。验证：`uv run --no-project scripts/validate.py --strict` → 8 技能 0 error 0 warning；`uv run --no-project --with pytest -m pytest tests -q` → 70 passed / 3 skipped / 14 subtests；`change-linter` L1（ruff / complexity）通过。
 
 - **01:24** `docs:` code-review-expert 1.4.5 → **1.4.6**：输出契约补两条。①「严重程度不是修不修的标准」——Blocker / Major / Minor 只表示后果大小，确认的问题都建议尽早处理，避免每轮 review 重复提醒；`Minor` 标签由「可选建议」改为「低严重度，仍建议处理」。②「修复建议不得引入新问题」——问题照报，改法只给最小可回滚的一种，不夹带未审范围的设计变更、不引入新 bug / 逻辑矛盾；拿不准或可能破坏现有行为的改法标「待确认」并说明先验证什么，不凑破坏性建议。验证：`validate.py --strict` → 8 技能 0 error 0 warning。

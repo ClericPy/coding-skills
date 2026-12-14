@@ -154,7 +154,7 @@
 2. **用户点单优先**（本条覆写第 1 条的追加规则）：明说要「开发团队 / 开发三人组」时只给 Leader + DevOps + QA，不硬凑总管 / 助理 / BotBuilder；编码任务不需要助理与 BB，总管职责可由用户的会话代（AgentTeams 插件上 captain 侧须装总管指令，见 `backends/dsh-agent-teams-plugin.md`；原生预设上由根会话代，见 `backends/dsh-presets.md`）。要省人就按活裁：只「实现 + 验收」给 DevOps + QA，只「实现」给 DevOps 并把验收人写用户本人；省了谁就在交付里写「谁补位、谁验收」，不静默缺项。
 3. **backend 例外：AgentTeams 插件 / 原生预设**（覆写第 1 条与点单规则中与之冲突的默认集合、BB 自举、分组与团队引用块要求）：
    - **AgentTeams 插件**：backend 为 `dsh-agent-teams-plugin` 时没有总管成员与 BB，captain 收总管职责 + Leader 派活面，默认成员只有 `expert`（Leader 判断面）/ `devops` / `qa`；用户点名助理才建（助理不能开单、不能改代码），按 `backends/dsh-agent-teams-plugin.md` 的团队引用块建。
-   - **原生预设**：backend 为 `dsh-presets` 时没有总管 / 助理 / BB 预设，也没有分组工具与团队引用块；根会话 = Leader（用户自己接单时根会话按总管），默认只建 Leader / DevOps / QA；无 BB 自举，交付 preset bundle + 九层绑定，分组写「不适用」。
+   - **原生预设**：backend 为 `dsh-presets` 时没有总管 / 助理 / BB 预设，也没有分组工具与团队引用块；根会话 = Leader（用户自己接单时根会话按总管），默认只建 Leader / DevOps / QA；一套跨项目复用，不按项目复制，默认 preset 仍 `standard`；无 BB 自举，交付 preset bundle + 九层绑定，分组写「不适用」。
 4. **建序（自举）**：默认集合先建 BotBuilder，其余角色由 BB 按 §1–§3 与 backend 分步建；调用方只建 BB 并盯交付。用户点单开发团队、backend 为 AgentTeams 插件或原生预设时没有 BB 这条路径，按清单直接建，交付注明「未自举」。
 5. **退化路径写死**：调用方无建权限 ⇒ 自己按清单把全部角色建完，交付里注明「未自举」；BB 建失败或用户未启用 BB ⇒ 停在「总管 + 缺口报告」（已建哪些、缺哪些、原因），不静默降级成最小团队；用户本来只要开发团队时不适用本条；原生预设无 BB，按第 3 条处理。
 6. **分组**：通用角色（含 Leader / DevOps / QA）落「通用」，项目副本落 `<project>`；分组名与项目副本名的后半段同源、随对话语言翻译（白名单见 §0）。backend 没有分组工具时写「不适用」并说明用什么替代表达团队（见 backend 文件）。

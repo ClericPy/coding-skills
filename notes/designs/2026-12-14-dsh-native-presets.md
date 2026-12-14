@@ -52,7 +52,7 @@
 
 ### 3.3 预设实验（已执行）
 
-产物：实验 bundle 目录（`@local/dsh-team-presets@0.1.0`，profile 以 `link:` 依赖引用，源目录不可删）。
+产物：实验 bundle 目录（当前 `@local/dsh-team-presets@0.1.2`，首装 0.1.0；profile 以 `link:` 依赖引用，源目录不可删）。
 
 | 预设 id | 角色 | 工具面 | 委派 |
 | --- | --- | --- | --- |
@@ -60,9 +60,9 @@
 | `devops` | DevOps core 全文 | 示例插件子集 + fs 读写 | 无（子 agent 不再派活） |
 | `qa` | QA core 全文 | 示例插件子集；`tool-fs` 关 `write` / `edit` / `applyPatch` | 无 |
 
-「示例插件子集」指 `references/presets/dsh-team-presets.patch.yml`；未含 `tool-schedule` / `tool-goal` / `plan-mode` / `tool-workflow` / `tool-cordis` / `tool-document` / `tool-plugin-manager` / `subagent_fork`。
+「示例插件子集」指 `references/presets/dsh-team-presets.patch.yml`；未含 `tool-schedule` / `tool-workflow` / `tool-cordis` / `tool-document` / `tool-plugin-manager` / `subagent_fork`（`/goal`、`/plan` 在 Leader 预设内）。
 
-实测（安装返回）：`application: applied`；`pnpm` 记录 `+ @local/dsh-team-presets 0.1.0 <- <bundle 目录>`。
+实测（首装返回）：`application: applied`；`pnpm` 记录 `+ @local/dsh-team-presets 0.1.0 <- <bundle 目录>`；当前 0.1.2 重装 `application: applied`（见 CHANGELOG）。
 实测（`cordis_inspect` Config，`@deepseek-ai/dsh-agent-preset`）：8 条声明，新增 `include:preset-leader` / `preset-devops` / `preset-qa`。
 实测（`plugin_manager list_plugins`）：三行均 `enabled: true`、`fiberPhase: active`，无诊断。
 

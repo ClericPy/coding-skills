@@ -85,6 +85,18 @@
 
 团队交付不交 manifest：交 preset bundle + 九层绑定；manifest 的 captain / 成员表字段不适用。
 
+### 会话模式，不是 bot 分身
+
+- 一套 Leader / DevOps / QA 预设跨项目复用；预设是会话模式，没有项目分组、也没有「每个项目一份 bot 副本」这回事。
+- 默认预设保持 `standard`；Leader 由新会话手选，不改 `default` / `selectedDefault`。
+- 只有项目指令确有差异时才复制独立预设并换 id；否则同一套到处用。
+
+### 用户提问与压缩
+
+- 本套三预设中只有 Leader 根会话挂 `tool-ask-user`；DevOps / QA 子预设不挂。DSH 对 live child 调 `ask_user_question` 返 `DELEGATED_CALLER`，要求把未决决定写进最终结果。
+- Leader 的 compaction group 含 `command-compact`（`/compact`）；子预设只自动压缩（`compaction-basic` + `tool-result-pruner`），不挂 human command。
+- Leader 另有 `command-goal` + `tool-goal`（`/goal`）与 `planning` 组（`/plan`、`exit_plan_mode`）；DevOps / QA 子预设不挂，需要时由 Leader 下传计划。
+
 ## 建预设分步
 
 1. **查重**：`plugin_manager list_plugins` 找 `preset-<id>`；别用官方已占的 id（`standard` / `chat` / `ptc` / `minimal` / `cordis`）。
@@ -112,7 +124,7 @@
 
 3. **安装**：`plugin_manager install_bundle`，`target` = bundle 绝对路径。结果看 `application`（`applied` 只表示安装 / 激活完成，不等于预设 mount 成功）与 `warnings`；本地目录会被记成 `link:` 依赖。预设是否可用还要看 Agent presets 页卡片与新会话（见自检第 2 条）。
 4. **验行**：`plugin_manager list_plugins` 应出现 `preset-<id>` 且 `fiberPhase: active`；`cordis_inspect` 的 Config 列表应多一条。**不算端到端**——子 agent 是否真带灵魂要新会话验。
-5. **新会话验收**：选 `leader` → 工具面出现 `subagent` 且带 `agent_preset` 枚举 → `subagent(agent_preset="devops", prompt=…)` → 子 agent 自述 DevOps 身份与工具面 → `agent_preset="qa"` 验只读审查。开 Team 再验 `team_task_create`。
+5. **新会话验收**：选 `leader` → 工具面出现 `subagent` 且带 `agent_preset` 枚举 → `subagent(agent_preset="devops", prompt=…)` → 子 agent 自述 DevOps 身份与工具面 → `agent_preset="qa"` 验只读审查；同时确认命令菜单有 `/compact`、`/goal`、`/plan`（DevOps / QA 子预设不含这些 human command）。开 Team 再验 `team_task_create`。
 6. **回滚**：`plugin_manager remove_bundle`，`target` = 包名。
 
 ## 改与删
@@ -150,6 +162,7 @@
 - Team mode 下任务工具与预设工具面的叠加细节。
 - `remove_bundle` 后默认项指向该预设时的回退行为。
 - profile 外链 bundle 里 `skill-filesystem.customSkillDirs` 的 `!!js` 能否用 `baseUrl` 解析到 `@deepseek-ai/dsh-agent-preset`（本地 Node 从 bundle 目录解析失败，但未在 DSH 内单独复现；本次预设未使用该项）。
+- 0.1.2 补 `command-compact` / `command-goal` / `tool-goal` / `planning` 后的 Agent presets 卡片与新 Leader 会话 `/compact`、`/goal`、`/plan` 验收（0.1.0 的卡片与 `agent_preset` 已验；0.1.2 只核 install applied 与三行 active）。
 
 ## 自检
 
@@ -161,4 +174,4 @@
 
 **验证边界**：Agent 侧只能看到 Loader 声明行与 Config 条目；预设的 mount 健康在 `pluginInventory/list`（浏览器 Remote），没有模型工具入口。所以「已生效」必须由 UI 卡片无诊断 + 新会话端到端支撑，缺一项就写「未核对」。
 
-**本机实测（2026-12-14）**：三预设 `application: applied`、Agent presets 页三张卡无诊断；Leader 根会话的 `subagent` 暴露 `agent_preset`（枚举 `devops` / `qa`，默认 `devops`），`agent_preset: devops` 起子 agent 成功并自述 DevOps 身份；`qa` 预设与 Team 任务板未实测。
+**本机实测（2026-12-14）**：0.1.0 时三预设安装 `application: applied`、Agent presets 页三张卡无诊断；Leader 根会话的 `subagent` 暴露 `agent_preset`（枚举 `devops` / `qa`，默认 `devops`），`agent_preset: devops` 起子 agent 成功并自述 DevOps 身份；`qa` 与 Team 任务板未实测。0.1.2 补命令后只核了安装 applied 与三行 active；0.1.2 的卡片与 `/compact`、`/goal`、`/plan` 新会话验收未核对。
