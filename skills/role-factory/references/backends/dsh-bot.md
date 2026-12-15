@@ -1,6 +1,21 @@
-# DSH Bot backend（legacy）
+# DSH Bot / DS Bot backend（持久 Bot 插件）
 
-主流程见 `../flow.md`；本文件保留 DSH Bot 的工具名、路径与旧口径。只有用户明确要求或迁移旧 Bot 时才走这里；当前官方机制是 Agent 预设（`dsh-presets.md`），第三方团队插件见 `dsh-agent-teams-plugin.md`。
+主流程见 `../flow.md`；本文件覆盖 DSH Bot / DS Bot 插件（兼容旧包名 `dsh-bot`，现包名 `ds-bot`）的持久 Bot、群聊与工具。官方 Agent 预设见 `dsh-presets.md`，第三方团队插件见 `dsh-agent-teams-plugin.md`。
+
+> DS Bot（包名 `ds-bot`）是同一套持久 Bot 机制的社区插件；下面的「并发与多组」按 DS Bot 项目 README 的 Long-lived Bots / Working folders / Group chats / Async work 补充，当前 DSH profile 未装 DS Bot，未实测。
+
+## 并发与多组（可选，DS Bot 插件）
+
+以下都是可选的项目拓扑，不是默认配置，也不强制；项目不用时按本文件的单组用法（见下方工具映射与 `../flow.md` 主流程）。
+
+- **拓扑**：可以多组并发，只有一个全局 Leader；组内 DevOps / QA 做阶段开发与验收，组外 QA 做终审；同角色忙时再起一个实例（如第二个 DevOps），Leader 不亲自干活。DS Bot 每个 Bot 是持久 Bot，可多 Bot 并行，目标 Bot 忙时排队（`delegate_work` / `cancel_work` / `note_bot`）；群聊里同一条消息 `@` 多名成员会并行开工。
+- **工作目录**：每个 Bot 可设工作文件夹，群聊也可给全体成员设一个文件夹；改目录后对话在新 part 从新目录开始。可手工建 git worktree 当组工作目录来隔离并发；DS Bot 不管理 worktree，worktree 由项目自己建/清，建议放仓库同级目录，不要放进当前分支仓库内。
+- **单组落点示例**：主 Bot = Leader；组工作目录 = 项目自建的 `git worktree`（如 `../wt-1`）；组内 Bot = DevOps / QA；组外 QA 做终审。
+- **同角色多实例命名**：`<Role> · <后缀> · <数字>`（如 `DevOps · OP · 2`，后缀取项目 / 组 / 工作树或职责名，数字从 1 起，首个实例 1；不改现有通用裸名与项目副本规则）。
+- **项目可选 Git 纪律**（默认不启用，须写进项目 `AGENTS.md`，并在角色裁剪段明确覆盖 `../roles/DevOps.md` 硬边界 3「不合并」、7「不自行 rebase」；未覆盖时 DevOps 仍按原边界停下报告；本组 1–3 条都含 rebase 或合并）：
+  1. 需求用分支切，不用 worktree 切：`git switch -c feature_<需求>`，做完提交、rebase、合并，再切回基线；worktree 是工位，分支才是需求。
+  2. 每收一个需求必须 rebase 到最新 `<主分支>`（例 `dev_crawler`）；长期不 rebase 的 worktree 会越漂越远，最后合并全是冲突。
+  3. 合并权只在一人：不管几个组，只有指定集成者（如 `DevOps · <后缀> · 1`，或 Leader 指定）有权把东西合进 `<主分支>`；多个组同时往主树推，冲突和顺序问题会翻倍。
 
 ## 工具映射
 
@@ -13,7 +28,7 @@
 | 删除角色 | 没有 Bot 侧工具；只能用户在 GUI 删 |
 | 设 Main | `create_bot` 没有 `main` 参数；只能用户在 GUI 给 |
 | 停止 | `stop_bot`（只有 Main 能用） |
-| 记忆 | `recall` / `remember`，传 `scope=<Bot 名>` |
+| 记忆 | DS Bot：`bot_recall` / `bot_remember` / `bot_forget`（群聊里 `scope: "own"` 取本 Bot 私有）；旧 DSH Bot：`recall` / `remember`，传 `scope=<Bot 名>` |
 
 ## 状态与路径
 
@@ -44,7 +59,7 @@
 3. **别人的记忆**：`recall` / `remember` 传 `scope=<Bot 名>` 可读写；搬记忆可拷主题 md 进对方记忆目录（快），或逐条写入（可控，只搬一部分）。
 4. **设 Main**：做不到；Main 身份只能用户在 GUI 给。Main Bot 不能删、不能设为私人；撤 Main 也要人做。
 
-## 命名 legacy
+## 命名（旧名兼容）
 
 - 旧名 `退休·总管`、`Name 总管` 等不符合新格式的，只在 DSH 迁移期临时保留（`总管` / `助理` / `BotBuilder` 是通用角色，本身合规）；
 - 退休名统一按 `../flow.md` §0：`<Role> · 待下线`（section 取「待下线」）；DSH 迁移期已存在的 `退休·<Role>` 只作 legacy 保留、不再新起；新身按所在分组起名，避免新旧混用。

@@ -46,7 +46,7 @@ preconditions: tools / credentials / grouping / model-effort / degradation
 
 | 层 | 字段 | 三态 | 判据 |
 | --- | --- | --- | --- |
-| 身份 | name | 必填 | 通用角色裸名 `<Role>`（`QA`、`总管`），仅项目副本加 `· <project>`（如 `QA · coding-skills`）——「通用」不加后缀；旧身 `<Role> · 待下线`；不合规报错并给候选，不自动改名；Multica 例外裸名，`·` 可用性见 `backends/openbot.md` |
+| 身份 | name | 必填 | 通用角色裸名 `<Role>`（`QA`、`总管`）——「通用」不加后缀；项目副本加 `· <project>`（如 `QA · coding-skills`）；同角色多实例 `<Role> · <后缀> · <数字>`（如 `DevOps · OP · 2`，后缀取项目 / 组 / 工作树或职责名，数字从 1 起，首个实例 1）；旧身 `<Role> · 待下线`；不合规报错并给候选，不自动改名；Multica 例外裸名，`·` 可用性见 `backends/openbot.md` |
 | 身份 | title | 必填 | 极短职责，≤6 汉字，不复述 `name` |
 | 身份 | description | 必填 | 摘要 + 指针 + 附加行，≤2000；判据见 `flow.md` §0 |
 | 身份 | initialMessage | 有条件 | backend 必填时才有（Openbot 必填）；不回读，建时确认非空 |

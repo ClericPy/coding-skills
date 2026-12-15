@@ -2,14 +2,14 @@
 
 ## 0 backend 与命名
 
-- **backend**：默认 generic（`backends/default.md`）；用户明确说 Openbot 才读 `backends/openbot.md`；DSH Bot（legacy）读 `backends/dsh-bot.md`；DSH 原生预设（Agent Presets + Agent Team）读 `backends/dsh-presets.md`；DSH AgentTeams 插件读 `backends/dsh-agent-teams-plugin.md`；Multica 读 `backends/multica.md`；Orca 读 `backends/orca.md`。工具名、字段限制、调用顺序都在 backend 文件，本文件只写通用动作。
-- **name（严格，大小写敏感）**：默认 `<Role>`（通用角色裸名，如 `QA`、`Leader`——「通用」只有一个，不加后缀），仅项目副本加 `· <project>`（如 `QA · coding-skills`，`<project>` 取副本所属分组名，英文小写 kebab）；`<project>-<Role>` 只留作旧身迁移说明，不再作新建格式。新增角色先由用户拍板定名并定它属通用还是项目，再按同一格式加入 `scripts/build_roles.py` 的 `ROLE_ORDER` 与 README 技能表。不匹配就报错并给合规候选，不自动改名；用户坚持自定义名时需显式确认并记录。Multica 例外：裸名 `<Role>`，见 `backends/multica.md`。
-- **title**：给人看的极短职责，≤6 汉字，不复述 `name`（如「接单分派核验」「独立审查」「实现提交运维」）；**section**：分组名，取值只有三种——`通用`（通用角色，含 Leader / DevOps / QA）、`<project>`（该项目副本）、`待下线`（退休身）；`name` 的后半段与 `section` 取同一个词，不另起修饰名。
+- **backend**：默认 generic（`backends/default.md`）；用户明确说 Openbot 才读 `backends/openbot.md`；DSH Bot / DS Bot 读 `backends/dsh-bot.md`；DSH 原生预设（Agent Presets + Agent Team）读 `backends/dsh-presets.md`；DSH AgentTeams 插件读 `backends/dsh-agent-teams-plugin.md`；Multica 读 `backends/multica.md`；Orca 读 `backends/orca.md`。工具名、字段限制、调用顺序都在 backend 文件，本文件只写通用动作。
+- **name（严格，大小写敏感）**：默认 `<Role>`（通用角色裸名，如 `QA`、`Leader`——「通用」只有一个，不加后缀）；项目副本加 `· <project>`（如 `QA · coding-skills`，`<project>` 取副本所属分组名，英文小写 kebab）；同角色多实例可用 `<Role> · <后缀> · <数字>`（如 `DevOps · OP · 2`，后缀取项目 / 组 / 工作树或职责名，数字从 1 起，首个实例 1）；`<project>-<Role>` 只留作旧身迁移说明，不再作新建格式。新增角色先由用户拍板定名并定它属通用还是项目，再按同一格式加入 `scripts/build_roles.py` 的 `ROLE_ORDER` 与 README 技能表。不匹配就报错并给合规候选，不自动改名；用户坚持自定义名时需显式确认并记录。Multica 例外：裸名 `<Role>`，见 `backends/multica.md`。
+- **title**：给人看的极短职责，≤6 汉字，不复述 `name`（如「接单分派核验」「独立审查」「实现提交运维」）；**section**：分组名，取值只有三种——`通用`（通用角色，含 Leader / DevOps / QA）、`<project>`（该项目副本）、`待下线`（退休身）；项目副本的 `<project>` 与 `section` 取同一个词，不另起修饰名；同角色多实例的 `section` 仍取所属项目 / 分组，序号不另建分组。
 - **频道**：建团队流程**不建**（硬禁止）；仅用户点名「要群 / 频道」时建，建前说明成本并等确认。理由与流程见 §13。
 - **退休名**：`<Role> · 待下线`（section 取「待下线」），不再用 `retired-*` 写法；旧身先按它所在分组改成这个，再挪「待下线」。名字已被占（同一角色连续换届、旧身未删）时按 §1 问用户，不自动加序号。
 - **description**：职责摘要 + `完整规则见工作区 AGENTS.md` 指针 + 「临时目录」附加行，≤2000 字（本技能通用上限）；摘要取 core 首个正文行，不另写；backend 有更小限制时以 backend 为准。
 - **core + extras**：`roles/<Role>.md` 是 core，加附加行后作为 `description`；`instructions` = description + 可选 `roles/extended/<Role>.md` + 来源行（来源行最后）。extras 可选，不影响 core 单块独立可用。
-- **旧名迁移**：`退休·总管`、`Name 总管` 等不符合新格式的旧名只在 DSH Bot（legacy）下临时保留（`总管` 本身已合规，不属此类）；新建/换届默认用严格名。
+- **旧名迁移**：`退休·总管`、`Name 总管` 等不符合新格式的旧名只在 DSH Bot / DS Bot 下临时保留（`总管` 本身已合规，不属此类）；新建/换届默认用严格名。
 
 ### 语言白名单（判定依据＝用户对话语言）
 

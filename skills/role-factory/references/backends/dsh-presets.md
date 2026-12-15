@@ -2,7 +2,7 @@
 
 适用：DeepSeek Harness 当前官方机制——会话按「模式」选一个 Agent 预设（`standard` / `chat` / `ptc` / `minimal` / `cordis`，`cordis` 即 UI 的「创造模式」），根会话可开 Agent Team 拿共享任务板。
 
-不适用：legacy Bot（`dsh-bot.md`，`list_bots` / `create_bot` / `~/.dsh/bot/state.json`）、第三方插件 `dsh-agent-teams`（`dsh-agent-teams-plugin.md`，`agent_teams_*`）。工具面对不上就是 backend 选错了，别降级硬凑。
+不适用：DSH Bot / DS Bot（`dsh-bot.md`，`list_bots` / `create_bot` / `~/.dsh/bot/state.json`）、第三方插件 `dsh-agent-teams`（`dsh-agent-teams-plugin.md`，`agent_teams_*`）。工具面对不上就是 backend 选错了，别降级硬凑。
 
 ## 工具映射
 
@@ -16,9 +16,9 @@
 | 设默认（新任务用哪个） | Agent presets 设置页的默认项；等价于 `agent-preset-registry` 的 `default` / `selectedDefault` |
 | 团队任务板 | 根会话「模型与推理」菜单开 Team；工具 `team_task_create` / `team_task_list` / `team_task_get` / `team_task_update` |
 
-## 与 legacy Bot 的差别（写指令前先认清）
+## 与 DSH Bot / DS Bot 的差别（写指令前先认清）
 
-| 维度 | legacy Bot | 原生预设 |
+| 维度 | DSH Bot / DS Bot | 原生预设 |
 | --- | --- | --- |
 | 实体 | 有 Bot 对象与 roster | 没有 Bot 对象；预设只是会话模式 |
 | 身份字段 | `name` / `title` / `section` / `avatar` | 只有 `id`（小写字母、数字、连字符）、`config.name`、`config.description`、`order` |
@@ -100,7 +100,7 @@
 ## 建预设分步
 
 1. **查重**：`plugin_manager list_plugins` 找 `preset-<id>`；别用官方已占的 id（`standard` / `chat` / `ptc` / `minimal` / `cordis`）。
-2. **写 bundle**（放稳定目录，见「限制」）：
+2. **写 bundle**（放稳定目录：默认推荐 `~/.dsh/bundles/<bundle-name>/`，用户指定其它稳定路径时从用户；见「限制」）：
 
    ```text
    <bundle>/
@@ -149,7 +149,7 @@
 ## 限制
 
 - 预设是**会话模式**，不是可长期引用的实体；不要把 `name` / `title` / `section` 的旧契约硬套。
-- 本地 bundle 以 `link:` 依赖装进 profile：**源目录删了预设就坏**。放稳定路径，不要用系统临时目录。
+- 本地 bundle 以 `link:` 依赖装进 profile：**源目录删了预设就坏**。放稳定路径，默认推荐 `~/.dsh/bundles/<bundle-name>/`（用户指定其它稳定路径时从用户），不要用系统临时目录。
 - **工具行的必填 `config` 不能省**：例 `tool-fs-search.sampleOverCapGlobResults` 无默认值（其 README 写 required），漏写后预设 mount 报 `invalid config: $.sampleOverCapGlobResults missing required value`；UI 卡片红，但 `list_plugins` 的声明行仍 `active`。抄 shipped 工具行时连 `config` 一起抄，装完逐张卡看诊断。
 - 安装要 Full access 或逐次批准；安装会在 Host 进程执行插件代码。
 - 工具级只读只限制 `write` / `edit` / `apply_patch`；shell 仍可写文件，`tool-bash` / `tool-pwsh` 要不要给按角色定。
@@ -170,7 +170,7 @@
 2. `install_bundle` 返回 `application: applied`，`list_plugins` 出现 `preset-<id>` 且 active；再逐张卡看 Agent presets 页是否报错——声明行 active 也可能是红卡，安装日志与 active 都不算可用。
 3. 端到端至少一条：新会话选预设 → 派子 agent → 子 agent 自述角色与工具面；没跑就写「未核对」，不写「已生效」。
 4. 预设 id 不与官方五个冲突；`agentPreset` 在白名单内；子 agent 用 spawn。
-5. 源目录是稳定路径，交付里给出 `remove_bundle` 回滚命令。
+5. 源目录是稳定路径（默认推荐 `~/.dsh/bundles/<bundle-name>/`，用户指定的路径从用户），交付里给出 `remove_bundle` 回滚命令。
 
 **验证边界**：Agent 侧只能看到 Loader 声明行与 Config 条目；预设的 mount 健康在 `pluginInventory/list`（浏览器 Remote），没有模型工具入口。所以「已生效」必须由 UI 卡片无诊断 + 新会话端到端支撑，缺一项就写「未核对」。
 

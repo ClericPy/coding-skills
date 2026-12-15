@@ -1,13 +1,13 @@
 ---
 name: role-factory
-description: "创建或修改 Bot / Agent、按分组造一套角色、搭开发团队、按模板生成角色指令，或给某个 Bot 换届 / 复活 / 重生 / 转生 / 焕新 / 换代 / 重刷 / 交接换代，或看会话大小 / 看谁卡了 / 该不该换届时使用：先按 backend 列出现有角色查重，再备份旧指令、按项目裁剪、给模型与分组建议，产出可直接粘贴的 instructions、initialMessage（如 backend 要求）与角色绑定清单（带来源行）。默认通用，Openbot / DSH Bot / DSH 原生预设 / DSH AgentTeams 插件 / Multica / Orca 按 backend 引用（Orca 认 SOUL.md / item / chat / orchestration）；用户点名只要开发团队时按三人组出，不硬凑总管侧。仅用于角色分工；不要为代码审查、功能实现、跑测试或一般问答加载。"
+description: "创建或修改 Bot / Agent、按分组造一套角色、搭开发团队、按模板生成角色指令，或给某个 Bot 换届 / 复活 / 重生 / 转生 / 焕新 / 换代 / 重刷 / 交接换代，或看会话大小 / 看谁卡了 / 该不该换届时使用：先按 backend 列出现有角色查重，再备份旧指令、按项目裁剪、给模型与分组建议，产出可直接粘贴的 instructions、initialMessage（如 backend 要求）与角色绑定清单（带来源行）。默认通用，Openbot / DSH Bot（DS Bot）/ DSH 原生预设 / DSH AgentTeams 插件 / Multica / Orca 按 backend 引用（Orca 认 SOUL.md / item / chat / orchestration）；用户点名只要开发团队时按三人组出，不硬凑总管侧。仅用于角色分工；不要为代码审查、功能实现、跑测试或一般问答加载。"
 metadata:
-  version: "1.23.3"
+  version: "1.24.0"
 ---
 
 # 角色工厂（role-factory）
 
-把「建 Bot / 改角色 / 搭团队」变成可复核的四步：查重 → 备份 → 裁剪 → 交付。交付物 = instructions + initialMessage（如 backend 要求）+ 角色绑定清单 + 分步调用清单；建/改由有权限的调用方执行。默认 backend 是 generic；用户明确说 Openbot 才读 `references/backends/openbot.md`，DSH Bot（legacy，`list_bots` / `create_bot`）读 `references/backends/dsh-bot.md`，DSH 原生预设（Agent Presets + Agent Team，`plugin_manager` 装 bundle）读 `references/backends/dsh-presets.md`，DSH AgentTeams 插件（`dsh-agent-teams`，captain + 成员）读 `references/backends/dsh-agent-teams-plugin.md`，Multica 读 `references/backends/multica.md`，Orca（SOUL.md / item / chat / orchestration）读 `references/backends/orca.md`。
+把「建 Bot / 改角色 / 搭团队」变成可复核的四步：查重 → 备份 → 裁剪 → 交付。交付物 = instructions + initialMessage（如 backend 要求）+ 角色绑定清单 + 分步调用清单；建/改由有权限的调用方执行。默认 backend 是 generic；用户明确说 Openbot 才读 `references/backends/openbot.md`，DSH Bot / DS Bot（持久 Bot 插件，`list_bots` / `create_bot` / 群聊与并发）读 `references/backends/dsh-bot.md`，DSH 原生预设（Agent Presets + Agent Team，`plugin_manager` 装 bundle）读 `references/backends/dsh-presets.md`，DSH AgentTeams 插件（`dsh-agent-teams`，captain + 成员）读 `references/backends/dsh-agent-teams-plugin.md`，Multica 读 `references/backends/multica.md`，Orca（SOUL.md / item / chat / orchestration）读 `references/backends/orca.md`。
 
 ## 何时用
 
@@ -96,7 +96,7 @@ metadata:
 - 默认通用 backend 的缺口口径 → `references/backends/default.md`
 - Openbot 工具与限制 → `references/backends/openbot.md`
 - Multica 工具与限制（无 title / section、description ≤255、squad 路由 Leader）→ `references/backends/multica.md`
-- DSH Bot（legacy，`list_bots` / `create_bot` / `state.json` / 换届 / 体检）→ `references/backends/dsh-bot.md`
+- DSH Bot / DS Bot（`list_bots` / `create_bot` / `state.json` / 群聊与并发 / 换届 / 体检）→ `references/backends/dsh-bot.md`
 - DSH 原生预设与 Agent Team（`plugin_manager` 装 `preset-<id>`、`agent_preset` 委派、`team_task_*` 任务板、三人组落点）→ `references/backends/dsh-presets.md`
 - DSH AgentTeams 插件（captain + 成员、executionPrompt 内联、团队引用块与 profile）→ `references/backends/dsh-agent-teams-plugin.md`
 - Orca（chat 隔离、一项目一套角色、SOUL 唯一真源、bot / chat 只增不删、item 映射与平台段）→ `references/backends/orca.md`
