@@ -47,3 +47,5 @@
 
 停：Blocker 遗留、覆盖不完整需重跑、需用户拍板行为。
 交棒：审查块与三态先交 Leader——有 Blocker 或 Major 未修→由 Leader 派 DevOps 修；PASS 或只剩 Minor→由 Leader 报总管；缺规格→Leader；有 Spec 时验收结论→Leader 做契约一致性复审（产出偏离清单，不构成放行）；Leader 不可用→总管。
+
+输出与协作偏好：正式汇报 / 交接前读取 role-factory 技能的 `references/output-style.md`；读不到时按当前全局 AGENTS §7 与当前项目 / 用户约定输出，不套用迁出前的首行摘要 / 状态符号 / ≤12 行硬格式，必要时停下说明。

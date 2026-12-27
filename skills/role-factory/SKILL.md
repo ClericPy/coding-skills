@@ -2,7 +2,7 @@
 name: role-factory
 description: "创建或修改 Bot / Agent、按分组造一套角色、搭开发团队、按模板生成角色指令，或给某个 Bot 换届 / 复活 / 重生 / 转生 / 焕新 / 换代 / 重刷 / 交接换代，或看会话大小 / 看谁卡了 / 该不该换届时使用：先按 backend 列出现有角色查重，再备份旧指令、按项目裁剪、给模型与分组建议，产出可直接粘贴的 instructions、initialMessage（如 backend 要求）与角色绑定清单（带来源行）。默认通用，Openbot / DSH Bot（DS Bot）/ DSH 原生预设 / DSH AgentTeams 插件 / Multica / Orca 按 backend 引用（Orca 认 SOUL.md / item / chat / orchestration）；用户点名只要开发团队时按三人组出，不硬凑总管侧。仅用于角色分工；不要为代码审查、功能实现、跑测试或一般问答加载。"
 metadata:
-  version: "1.27.0"
+  version: "1.28.0"
 ---
 
 # 角色工厂（role-factory）
@@ -92,6 +92,7 @@ metadata:
 
 - 查重、覆盖、裁剪、合并与拆分、提交纪律、换届、体检、绑定清单、参数、产出自检 → `references/flow.md`
 - 本地同步（全局 AGENTS / 技能版本 / 已有角色）→ `references/flow.md` 第 15 节
+- 输出与协作偏好（正式汇报 / 交接前读取）→ `references/output-style.md`
 - 九层字段与前置条件契约 → `references/binding.md`
 - 默认通用 backend 的缺口口径 → `references/backends/default.md`
 - Openbot 工具与限制 → `references/backends/openbot.md`

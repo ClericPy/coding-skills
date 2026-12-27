@@ -15,5 +15,6 @@ B/C 档改动的 Spec 落在这个目录，命名 `<YYYY-MM-DD>-<slug>.md`；首
 | 2026-12-01 | Spec 起草权从 Leader 挪给 DevOps（第 3 步方案设计 / 架构分析换执行人；对应技术否决权与技术分歧收敛） | 草案 | [2026-12-01-spec-ownership-devops.md](./2026-12-01-spec-ownership-devops.md) | C 档；6 文件 + 生成物；两问已正面答（否决权改五类清单、判据映射表 + 三道机械闸）；待决 4 条；未开工 |
 | 2026-12-14 | DSH backend 改名（`dsh-bot` / `dsh-agent-teams-plugin`）+ 新增官方 Agent 预设 / Agent Team backend（`dsh-presets`）；本地装 3 个预设实测 | 已定稿 | [2026-12-14-dsh-native-presets.md](./2026-12-14-dsh-native-presets.md) | B 档；实验 `@local/dsh-team-presets` 已装、三卡正常；Leader→devops 端到端通过；QA / Team 未验 |
 | 2026-12-27 | Bug 修复补齐属性测试（property-based test）：每次修复作适用性判断，适用者补有界、种子可重现、可收缩的最小反例属性测试并固化回归；不适用说明原因，形式化仅可选；规则入 AGENTS §3 / 三角色 / flow §14 | 已定稿 | [2026-12-27-bug-property-testing.md](./2026-12-27-bug-property-testing.md) | B 档；R1–R8 映射；QA 第 1 轮 FINDINGS（F1/F2）已修；第 2 轮验收 PASS（0 Blocker / 0 Major / 0 Minor） |
+| 2026-12-27 | TEMPLATE-AGENTS v2 核心稿替换与输出风格偏好迁出 | 已定稿 | [2026-12-27-template-agents-v2-output-style.md](./2026-12-27-template-agents-v2-output-style.md) | B 档；v2 71 行 / 14,514 bytes / 5,923 Unicode 字符（−38.3% 行 / −35.8% bytes / −36.2% 字符）；A 与行为变化已确认，已实施 / 进入验收（以 CHANGELOG 为准） |
 
 索引随仓库走；`notes/designs/` 下的具体 Spec 默认不入库，所以表里的指针可能只在本机存在——换机前自己迁移。
