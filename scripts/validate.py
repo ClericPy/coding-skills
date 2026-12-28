@@ -23,6 +23,7 @@ import sys
 from collections import Counter
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Any
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 SKILLS_DIRNAME = "skills"
@@ -796,7 +797,7 @@ def check_pointers(skill: Skill) -> list[Problem]:
     ]
 
 
-def _load_roles_builder(repo_root: Path):
+def _load_roles_builder(repo_root: Path) -> Any:
     """载入 role-factory 自带的生成器；文件缺失时返回 None。"""
     path = (
         repo_root / SKILLS_DIRNAME / ROLES_SKILL_DIRNAME / "scripts" / "build_roles.py"

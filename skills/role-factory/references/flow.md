@@ -19,7 +19,7 @@
 | `QA` / `DevOps` / `BotBuilder` | **不译** | 原样 | 原样 |
 | 侧栏分组 | 译 | `通用` | `General` |
 | 项目副本名 | 不译（英文 kebab） | `coding-skills` | 同 |
-| `name` 的 Role 段 | 用该语言定稿名 | 通用 `总管`、`Leader`；项目副本 `coding-skills-Leader` | 通用 `Manager`、`Architect`；项目副本 `coding-skills-Architect` |
+| `name` 的 Role 段 | 用该语言定稿名 | 通用 `总管`、`Leader`；项目副本 `Leader · coding-skills` | 通用 `Manager`、`Architect`；项目副本 `Architect · coding-skills` |
 | 路径 / 命令 / 字段名 / 代码标识 | 不译 | 原样 | 原样 |
 
 不译项必须写进白名单：翻译 `QA` 会让同一角色在两种语言下叫两个名字，查重与换届都会错开。

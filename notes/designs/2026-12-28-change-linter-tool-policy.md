@@ -376,6 +376,8 @@
 - **对 B4 文案的适配（如实记录）**：`scripts/validate.py` 的 `OUTPUT_STYLE_REFERENCE_PATTERN` 只匹配 `references/output-style`，不匹配裸 `output-style.md`。原因：B4 已落盘的 `skills/role-factory/TEST.md:32` 有否定断言「`output-style.md` 不存在」，B3 白名单不允许改 B4 业务文案；若匹配裸文件名会误杀该正确断言。代价：裸写 `output-style.md` 的肯定回引不会被此正则拦截（当前活跃文档未出现；若将来要收紧要同步调整该否定断言）。
 - **未验证 / 未做**：`tests/test_install.py` 未跑（B3 未改 install 侧脚本）；`CS_SLOW=1` 未全跑（2 条慢测未在完整套件运行；改写后的 `test_project_scope_catches_downstream_breakage` 已单跑通过）；真实模型 / 联网（pip-audit 依赖轴、`--install-missing`）未跑；全局 / 已装副本 / Vikunja 未触碰；未 commit / push；未送 QA；B5 / B6 未做。
 
+- **收尾修复（2026-12-28 23:29，用户要求「有问题都修好」）**：①8 个 mypy 存量错误全修——`scripts/validate.py` `_load_roles_builder` 与 `tests/test_verify.py` `make_outcome` / `load_validate` / `load_roles_builder` 补返回注解 `-> Any`（validate 从 `typing` 导入 `Any`）；L4 复核命令结果 `ruff ✓ | ruff ✓ | complexity ✓ | mypy ✓ | ty ✓`，`verify: 全部通过 (L4)`，exit 0。②新增 `test_toml_fallback_runs_on_python_without_tomllib`（真实无 `tomllib` 解释器验证转义 / 空白 / 引号表头与冲突）；Python 3.10.19 下 `uv run --no-project --python 3.10 tests/test_verify.py --force` → Ran 108 tests OK（skipped=2）；3.13.12 同样 108 OK（skipped=2）；`CS_SLOW=1` 3.13 → 108 tests OK（0 skipped）；`tests/test_install.py` → 6 tests OK。③deferred 清理：`skills/role-factory/references/flow.md:22` 的旧名示例改为 `Leader · coding-skills` / `Architect · coding-skills`，与 §0 格式一致；role-factory 保持 1.28.3。④`validate.py --strict` 8 技能 0 error / 0 warning，`git diff --check` 无输出。此前各轮的「L4 仍失败 / 8 个存量 / 未在真实 Python 3.10 运行」是当时历史记录，现均已关闭。
+
 ---
 
-*本 Spec 已定稿并实施（2026-12-28 20:20）；实施细节见 §13；未 commit / push、未送 QA。*
+*本 Spec 已定稿并实施（2026-12-28 20:20）；实施细节见 §13；收尾修复见 §13 最后一条。*

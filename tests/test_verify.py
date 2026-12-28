@@ -765,7 +765,7 @@ class ComplexityPolicyCliTest(CliTestCase):
         self.assertNotIn("全部通过", out)
 
 
-def make_outcome(tool: str, detail: str, passed: bool = False):
+def make_outcome(tool: str, detail: str, passed: bool = False) -> Any:
     """构造一条校验结果，供两个轴的进程内断言使用。"""
     verify = load_verify_module()
     check = verify.Check(tool=tool, label=tool, argv=(tool,))
@@ -1182,6 +1182,35 @@ class PolicyUnitTest(unittest.TestCase):
                         {"mypy", "ty"},
                     )
 
+    def test_toml_fallback_runs_on_python_without_tomllib(self) -> None:
+        """真实无 tomllib 解释器（3.10）验证兜底：多行转义 / 空白 / 引号表头正确，冲突仍报。"""
+        content = (
+            '[project]\nname="x"\n'
+            'description = """\nA \\"""\n[tool.ty]\nline ending \\\n'
+            '[tool.pyright]\n"""\n'
+            "literal = '''\n[tool.pyrefly]\n'''\n"
+            "# [tool.ty]\n"
+            '[ tool . "mypy" ] # c\nstrict = true\n'
+        )
+        self.assertEqual(
+            self.verify._toml_headings_outside_strings(content),
+            {"[project]", "[tool.mypy]"},
+        )
+        repo = self.tmp / "repo-toml-real-310"
+        repo.mkdir()
+        (repo / "pyproject.toml").write_text(content, encoding="utf-8")
+        self.assertEqual(set(self.verify._type_markers(repo)), {"mypy"})
+        conflict = self.tmp / "repo-toml-real-310-conflict"
+        conflict.mkdir()
+        (conflict / "pyproject.toml").write_text(
+            '[tool.mypy]\nstrict = true\n[tool."t\\u0079"]\n', encoding="utf-8"
+        )
+        self.assertEqual(set(self.verify._type_markers(conflict)), {"mypy", "ty"})
+        with self.assertRaises(self.verify.PolicyError):
+            self.verify._resolve_type_plan(
+                self.make_args(), self.verify.Policy(), [], conflict
+            )
+
     def test_type_marker_conflict_is_error(self) -> None:
         repo = self.tmp / "repo-conflict"
         repo.mkdir()
@@ -1495,7 +1524,7 @@ class PolicyUnitTest(unittest.TestCase):
 ROLES_BUILDER = REPO_ROOT / "skills" / "role-factory" / "scripts" / "build_roles.py"
 
 
-def load_validate():
+def load_validate() -> Any:
     """按路径加载仓库自检，供行尾门禁的函数级断言。"""
     spec = importlib.util.spec_from_file_location("coding_skills_validate", VALIDATE)
     if spec is None or spec.loader is None:
@@ -1506,7 +1535,7 @@ def load_validate():
     return module
 
 
-def load_roles_builder():
+def load_roles_builder() -> Any:
     """按路径加载 role-factory 的生成器，供摘要拼装的进程内断言。"""
     spec = importlib.util.spec_from_file_location(
         "role_factory_build_roles", ROLES_BUILDER
