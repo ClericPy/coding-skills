@@ -30,6 +30,10 @@ SKILL_FILENAME = "SKILL.md"
 README_NAME = "README.md"
 ROLES_TEMPLATE_NAME = "TEMPLATE-roles.md"
 ROLES_SKILL_DIRNAME = "role-factory"
+TEMPLATE_AGENTS_NAME = "TEMPLATE-AGENTS.md"
+INSTALL_SKILL_DIRNAME = "install-toolchain"
+# B5 把第 8 步正文搬到 references/skills.md；inventory 只核对这一处单一真源
+INSTALL_INVENTORY_REF = "references/skills.md"
 
 MANUAL_FIELD = "disable-model-invocation"
 LICENSE_FIELD = "license"
@@ -74,6 +78,21 @@ POINTER_PATTERN = re.compile(
     r"|\]\(((?:\./)?(?:references|scripts)/[^)\s]+)\)"
 )
 BLOCK_SCALAR_MARKS = (">", "|")
+
+# B0 D6 / B2 P2-2 的机械检查（B3 落地）：模板自包含、活跃文档不反向引 AGENTS 规则、技能清单对账
+TEMPLATE_FORBIDDEN_REFERENCES: tuple[tuple[re.Pattern[str], str], ...] = (
+    (re.compile(r"按需读\s*Skill"), "按需读 Skill"),
+    (re.compile(r"output-style"), "output-style（已删除的输出风格文件）"),
+)
+AGENTS_RULE_PATTERN = re.compile(r"AGENTS(?:\.md)?\s*§\s*\d+(?:\.\d+)?")
+TEMPLATE_AGENTS_RULE_PATTERN = re.compile(r"TEMPLATE-AGENTS\.md[^\n]*§\s*\d+(?:\.\d+)?")
+# 只认回引已删除文件的可读路径形式；B4 TEST 第 23 条「`output-style.md` 不存在」是
+# 否定断言（B4 已落盘、B3 不改其业务文案），不属于指针回归，不能误杀。
+OUTPUT_STYLE_REFERENCE_PATTERN = re.compile(r"references/output-style")
+README_INVENTORY_PATTERN = re.compile(r"除本仓库\s*(\d+)\s*个技能外")
+INSTALL_INVENTORY_PATTERN = re.compile(r"含\s*(\d+)\s*个技能[：:]([^。\n]+)")
+BACKTICK_NAME_PATTERN = re.compile(r"`([^`]+)`")
+INSTALL_SECTION_PREFIX = "## 第 8 步"
 
 # 行尾：工作区统一 LF，只有 Windows 脚本保留 CRLF（cmd 解析硬要求）
 CRLF_ALLOWED_SUFFIXES = (".bat", ".cmd", ".ps1")
@@ -554,6 +573,198 @@ def check_test_numbering(skills_root: Path) -> list[Problem]:
     return problems
 
 
+def _skill_name_pattern(name: str) -> re.Pattern[str]:
+    """活跃技能名的整词模式：`code-review-expert` 这类带连字符的名字也算一个词。"""
+    return re.compile(rf"(?<![\w-]){re.escape(name)}(?![\w-])", re.IGNORECASE)
+
+
+def check_template_self_contained(
+    repo_root: Path, skills: list[Skill]
+) -> list[Problem]:
+    """TEMPLATE-AGENTS.md 必须自包含：不得出现活跃技能名、已删除的 output-style 或「按需读 Skill」。
+
+    只禁这些外部引用；`skill` / `skills` 字样、`npx skills add/update` 等工具名、内部 § 自指、
+    `AGENTS.md` 约定对象与 `~/.agents/skills/**` 路径照旧允许，不扩大清理。
+    """
+    template = repo_root / TEMPLATE_AGENTS_NAME
+    if not template.is_file():
+        return [Problem(ERROR, f"缺少 {TEMPLATE_AGENTS_NAME}，无法核对模板自包含")]
+    names = sorted({skill.directory for skill in skills})
+    problems: list[Problem] = []
+    for number, line in enumerate(
+        template.read_text(encoding="utf-8").splitlines(), start=1
+    ):
+        problems.extend(
+            Problem(
+                ERROR,
+                f"{TEMPLATE_AGENTS_NAME}:{number}: 出现活跃技能名 {name}；"
+                "模板必须自包含，不得引用技能",
+            )
+            for name in names
+            if _skill_name_pattern(name).search(line)
+        )
+        problems.extend(
+            Problem(
+                ERROR,
+                f"{TEMPLATE_AGENTS_NAME}:{number}: 出现外部 / 失效引用 {label}；"
+                "模板必须自包含",
+            )
+            for pattern, label in TEMPLATE_FORBIDDEN_REFERENCES
+            if pattern.search(line)
+        )
+    return problems
+
+
+def check_agent_rule_references(repo_root: Path) -> list[Problem]:
+    """活跃 skill 文档与 TEMPLATE-roles.md 不得把 AGENTS 规则当来源，也不得回引已删除的 output-style。
+
+    只按规则引用语义匹配（`AGENTS §N`、`TEMPLATE-AGENTS.md … §N`）；不做文件级白名单，
+    工作区 `AGENTS.md` 交付指针、`TEMPLATE-AGENTS.md` 模板 / 审查对象说明照旧放行。
+    """
+    targets = sorted((repo_root / SKILLS_DIRNAME).rglob("*.md"))
+    roles = repo_root / ROLES_TEMPLATE_NAME
+    if roles.is_file():
+        targets.append(roles)
+    problems: list[Problem] = []
+    for target in targets:
+        relative = target.relative_to(repo_root).as_posix()
+        for number, line in enumerate(
+            target.read_text(encoding="utf-8").splitlines(), start=1
+        ):
+            for pattern, label in (
+                (AGENTS_RULE_PATTERN, "AGENTS 规则引用（AGENTS §N）"),
+                (
+                    TEMPLATE_AGENTS_RULE_PATTERN,
+                    "AGENTS 规则引用（TEMPLATE-AGENTS.md … §N）",
+                ),
+                (OUTPUT_STYLE_REFERENCE_PATTERN, "已删除的 output-style 引用"),
+            ):
+                match = pattern.search(line)
+                if match is not None:
+                    problems.append(
+                        Problem(
+                            ERROR,
+                            f"{relative}:{number}: 出现{label}: {match.group(0)}"
+                            "（技能与 AGENTS 互不引用）",
+                        )
+                    )
+    return problems
+
+
+def _readme_inventory_problems(repo_root: Path, skill_count: int) -> list[Problem]:
+    """README 的「除本仓库 N 个技能外」须恰有一处且 N 等于磁盘技能数。"""
+    readme = repo_root / README_NAME
+    if not readme.is_file():
+        return [Problem(ERROR, f"缺少 {README_NAME}，无法核对技能数量")]
+    found = README_INVENTORY_PATTERN.findall(readme.read_text(encoding="utf-8-sig"))
+    if len(found) != 1:
+        return [
+            Problem(
+                ERROR,
+                f"{README_NAME}: 需恰有一处「除本仓库 N 个技能外」，实际 {len(found)} 处",
+            )
+        ]
+    if int(found[0]) != skill_count:
+        return [
+            Problem(
+                ERROR,
+                f"{README_NAME}: 「除本仓库 {found[0]} 个技能外」与磁盘技能数 "
+                f"{skill_count} 不一致",
+            )
+        ]
+    return []
+
+
+def _install_inventory_section(install_reference: Path) -> list[str] | None:
+    """取 install-toolchain references/skills.md 的「## 第 8 步」小节行；找不到小节返回 None。"""
+    section: list[str] = []
+    in_section = False
+    heading_found = False
+    for line in install_reference.read_text(encoding="utf-8").splitlines():
+        if line.startswith("## "):
+            in_section = line.startswith(INSTALL_SECTION_PREFIX)
+            heading_found = heading_found or in_section
+            continue
+        if in_section:
+            section.append(line)
+    return section if heading_found else None
+
+
+def _inventory_name_problems(
+    label: str, names: list[str], on_disk: set[str]
+) -> list[Problem]:
+    """第 8 步清单的名字集合必须与磁盘技能集合一致，且不重复。"""
+    problems: list[Problem] = []
+    if len(names) != len(set(names)):
+        problems.append(Problem(ERROR, f"{label}: 第 8 步技能清单有重复项: {names}"))
+    missing = sorted(on_disk - set(names))
+    extra = sorted(set(names) - on_disk)
+    if missing:
+        problems.append(
+            Problem(ERROR, f"{label}: 第 8 步技能清单漏了: {', '.join(missing)}")
+        )
+    if extra:
+        problems.append(
+            Problem(ERROR, f"{label}: 第 8 步技能清单多出: {', '.join(extra)}")
+        )
+    return problems
+
+
+def _install_inventory_problems(
+    install_reference: Path, on_disk: set[str], skill_count: int
+) -> list[Problem]:
+    """install-toolchain references/skills.md 第 8 步「含 N 个技能：…」的数字与名单必须同磁盘一致。"""
+    label = f"{SKILLS_DIRNAME}/{INSTALL_SKILL_DIRNAME}/{INSTALL_INVENTORY_REF}"
+    if not install_reference.is_file():
+        return [Problem(ERROR, f"缺少 {label}，无法核对第 8 步技能清单")]
+    section = _install_inventory_section(install_reference)
+    if section is None:
+        return [
+            Problem(
+                ERROR,
+                f"{label}: 找不到「{INSTALL_SECTION_PREFIX}」小节，无法核对技能清单",
+            )
+        ]
+    matches = INSTALL_INVENTORY_PATTERN.findall("\n".join(section))
+    if len(matches) != 1:
+        return [
+            Problem(
+                ERROR,
+                f"{label}: 第 8 步需恰有一句「含 N 个技能：…」，实际 {len(matches)} 处",
+            )
+        ]
+    declared_text, names_text = matches[0]
+    declared = int(declared_text)
+    names = BACKTICK_NAME_PATTERN.findall(names_text)
+    problems = _inventory_name_problems(label, names, on_disk)
+    if declared != len(names) or declared != skill_count:
+        problems.append(
+            Problem(
+                ERROR,
+                f"{label}: 第 8 步「含 {declared} 个技能」与清单 {len(names)} 个 / "
+                f"磁盘 {skill_count} 个不一致",
+            )
+        )
+    return problems
+
+
+def check_skill_inventory(repo_root: Path, skills: list[Skill]) -> list[Problem]:
+    """README 总数句与 install-toolchain references/skills.md 第 8 步技能清单必须与磁盘技能集合一致。
+
+    README 表 ↔ 磁盘的双向索引仍由 check_readme_index 负责，这里只核对数量句与清单名。
+    只取指定句 / references/skills.md 的第 8 步小节，不把「其余 7 个技能」这类正确派生当成总数。
+    """
+    on_disk = {skill.directory for skill in skills}
+    problems = _readme_inventory_problems(repo_root, len(skills))
+    install_reference = (
+        repo_root / SKILLS_DIRNAME / INSTALL_SKILL_DIRNAME / INSTALL_INVENTORY_REF
+    )
+    problems.extend(
+        _install_inventory_problems(install_reference, on_disk, len(skills))
+    )
+    return problems
+
+
 def check_skill(skill: Skill) -> list[Problem]:
     """检查单个技能的 frontmatter 规范。"""
     return [
@@ -741,6 +952,9 @@ def main(argv: list[str] | None = None) -> int:
     problems.extend(check_roles_template(repo_root))
     problems.extend(check_skill_payload(skills_root))
     problems.extend(check_test_numbering(skills_root))
+    problems.extend(check_template_self_contained(repo_root, skills))
+    problems.extend(check_agent_rule_references(repo_root))
+    problems.extend(check_skill_inventory(repo_root, skills))
     # 行尾门禁只在真正的 git 工作区跑：测试会把仓库输入拷到临时目录，
     # 那里没有「工作区」契约，按文件系统默认换行写出的副本不该判红。
     if (repo_root / ".git").exists():

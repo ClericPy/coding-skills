@@ -27,6 +27,7 @@ import argparse
 import io
 import json
 import os
+import posixpath
 import re
 import shutil
 import subprocess
@@ -56,13 +57,35 @@ PYRIGHT_ENV: tuple[tuple[str, str], ...] = (("PYRIGHT_PYTHON_IGNORE_WARNINGS", "
 # 本技能自身的根目录：自动发现时排除，避免把技能的安装副本当成用户的改动
 SKILL_ROOT = Path(__file__).resolve().parent.parent
 
-# 每个 Level 需要参与校验的工具；bash 按是否存在 .sh 改动单独追加
+# 每个 Level 的固定工具；类型检查器改由策略解析（唯一主检查器 + 显式 cross_check）
+# 不再按级别自动累加：L2/L3/L4 的区别在检查范围（--project-scope）与 mypy L4 --strict，
+# 主检查器缺省按策略 / 项目配置 / 可用性回退选一个，多工具只在显式声明时出现。
 LEVEL_TOOLS: dict[str, tuple[str, ...]] = {
     "L1": ("ruff",),
-    "L2": ("ruff", "ty", "pyrefly"),
-    "L3": ("ruff", "ty", "pyrefly", "pyright"),
-    "L4": ("ruff", "ty", "pyrefly", "pyright", "mypy"),
+    "L2": ("ruff",),
+    "L3": ("ruff",),
+    "L4": ("ruff",),
 }
+
+# 类型检查器候选；元组顺序即「未声明」时的可用性回退顺序
+TYPE_CHECKER_CHOICES: tuple[str, ...] = ("ty", "pyrefly", "pyright", "mypy")
+
+# 可选的项目策略文件（JSON）；CLI --config 可显式指定，缺省从 cwd 向上找
+POLICY_FILENAME = ".change-linter.json"
+POLICY_KEYS: frozenset[str] = frozenset({"type_checker", "cross_check", "complexity"})
+COMPLEXITY_POLICY_KEYS: frozenset[str] = frozenset(
+    {"mode", "new_limit", "legacy_limit", "reason", "exemptions"}
+)
+EXEMPTION_KEYS: frozenset[str] = frozenset({"file", "function", "reason"})
+COMPLEXITY_MODES: tuple[str, ...] = ("block", "report-only")
+
+# 识别项目类型检查器声明时，只看真正存在的配置文件 / section 标题（注释与字符串里不算）
+TYPE_CONFIG_FILES: tuple[tuple[str, tuple[str, ...]], ...] = (
+    ("ty", ("ty.toml",)),
+    ("pyrefly", ("pyrefly.toml",)),
+    ("pyright", ("pyrightconfig.json",)),
+    ("mypy", ("mypy.ini", ".mypy.ini")),
+)
 
 # 两个正交轴：源码安全扫描与依赖漏洞审计。它们与 L1–L4 的「类型检查深度」无关，
 # 由改动的性质触发，因此不并入级别编号——否则「只改了一个依赖」也会被要求跑 mypy --strict。
@@ -150,8 +173,10 @@ BASH_FALLBACK_PARTS: tuple[tuple[str, tuple[str, ...]], ...] = (
 )
 
 # ruff concise 输出：<path>:<line>:<col>: C901 `name` is too complex (N > limit)
+# 函数名留着给复杂度豁免做精确匹配（历史版本可能用单引号）
 C901_LINE = re.compile(
-    r"^(?P<path>.+):(?P<line>\d+):\d+: C901 .+ is too complex \((?P<value>\d+) > \d+\)$"
+    r"^(?P<path>.+):(?P<line>\d+):\d+: C901 (?P<quote>[`'])"
+    r"(?P<name>.+?)(?P=quote) is too complex \((?P<value>\d+) > \d+\)$"
 )
 # 统一 diff 的块头；-U0 时新增行区间就是 [start, start+count-1]
 HUNK_HEADER = re.compile(r"^@@ -\d+(?:,\d+)? \+(?P<start>\d+)(?:,(?P<count>\d+))? @@")
@@ -162,6 +187,58 @@ MAX_WORKERS = 8
 MARK_OK = "✓"
 MARK_WARN = "⚠"
 MARK_SKIP = "⊘"
+
+
+class PolicyError(Exception):
+    """策略配置无效 / 冲突：调用任何工具前响亮失败，不回落默认，也不静默换工具。"""
+
+
+@dataclass(frozen=True)
+class ComplexityExemption:
+    """复杂度精确豁免：(file, function, reason)；file 相对策略文件所在目录。"""
+
+    file: str
+    function: str
+    reason: str
+    abs_path: str
+
+
+@dataclass(frozen=True)
+class Policy:
+    """已校验的策略文件内容；没有策略文件时用默认空策略。"""
+
+    path: str | None = None
+    type_checker: str | None = None
+    cross_check: tuple[str, ...] = ()
+    complexity_mode: str = "block"
+    complexity_new_limit: int = COMPLEXITY_NEW_LIMIT
+    complexity_legacy_limit: int = COMPLEXITY_LEGACY_LIMIT
+    complexity_reason: str = ""
+    complexity_exemptions: tuple[ComplexityExemption, ...] = ()
+
+
+@dataclass(frozen=True)
+class ComplexityPolicy:
+    """CLI 覆盖策略文件 / 默认之后的最终复杂度规则。"""
+
+    mode: str = "block"
+    new_limit: int = COMPLEXITY_NEW_LIMIT
+    legacy_limit: int = COMPLEXITY_LEGACY_LIMIT
+    reason: str = ""
+    mode_source: str = "默认"
+    limit_source: str = "默认"
+    reason_source: str = ""
+    exemptions: tuple[ComplexityExemption, ...] = ()
+
+
+@dataclass(frozen=True)
+class TypePlan:
+    """本次运行的类型检查计划：唯一主检查器（+ 显式交叉检查）。"""
+
+    primary: str
+    primary_source: str
+    cross: tuple[str, ...] = ()
+    cross_source: str = ""
 
 
 @dataclass(frozen=True)
@@ -195,12 +272,16 @@ class CheckOutcome:
 
     gap=True 表示「这条校验没能真正跑成」（例如依赖审计因离线无法完成）：
     既不算通过，也不该报成「失败」——后者会被读成代码有问题。
+
+    advisory>0 表示复杂度在仅报告模式下有该数量的超限命中未阻断：
+    退出码算通过，但结论不得写成「全部通过」。
     """
 
     check: Check
     passed: bool
     detail: str
     gap: bool = False
+    advisory: int = 0
 
 
 def _run(
@@ -343,9 +424,16 @@ def _needed_tools(
     has_sh: bool,
     security: bool = False,
     deps: bool = False,
+    type_tools: tuple[str, ...] = (),
 ) -> list[str]:
-    """得出该级别与本次开启的轴真正需要的工具清单。"""
-    needed: list[str] = list(LEVEL_TOOLS[level]) if has_py else []
+    """得出该级别与本次开启的轴真正需要的工具清单。
+
+    类型工具只包含已解析的主检查器与显式 cross_check；未被选中的工具即使未安装，
+    也不构成该级的缺口。
+    """
+    needed: list[str] = ["ruff"] if has_py else []
+    if has_py and level in ("L2", "L3", "L4"):
+        needed.extend(type_tools)
     if has_sh:
         needed.append(SHELL_TOOL)
     if security and has_py:
@@ -420,6 +508,719 @@ def _config_root_for(cwd: Path, files: list[str]) -> Path | None:
     return _find_ruff_config_root(Path(files[0]).resolve().parent)
 
 
+def _section_headings(path: Path) -> set[str]:
+    """读 INI 文件里真正的节标题（去空白后的 `[xxx]` 行）；仅用于 setup.cfg。"""
+    headings: set[str] = set()
+    for line in path.read_text(encoding="utf-8", errors="replace").splitlines():
+        stripped = line.strip()
+        if stripped.startswith("[") and stripped.endswith("]"):
+            headings.add(stripped)
+    return headings
+
+
+TOML_MASK_CHARS = re.compile(r"[^\r\n]")
+TOML_BARE_KEY_PATTERN = re.compile(r"[A-Za-z0-9_-]+")
+TOML_SIMPLE_ESCAPES = {
+    '"': '"',
+    "\\": "\\",
+    "b": "\b",
+    "t": "\t",
+    "n": "\n",
+    "f": "\f",
+    "r": "\r",
+}
+
+
+def _skip_toml_triple_string(text: str, start: int, quote: str) -> int:
+    """从 start 的三个引号开始，返回多行字符串结束后一位；基本串按 TOML 处理反斜杠转义。"""
+    index = start + 3
+    literal = quote == "'"
+    while index < len(text):
+        if not literal and text[index] == "\\":
+            index += 2
+            continue
+        if text.startswith(quote * 3, index):
+            return index + 3
+        index += 1
+    return len(text)
+
+
+def _skip_toml_single_string(text: str, start: int, quote: str) -> int:
+    """从 start 的单行字符串引号开始，返回结束后一位；基本串按 TOML 处理反斜杠转义。"""
+    index = start + 1
+    literal = quote == "'"
+    while index < len(text):
+        char = text[index]
+        if char == quote:
+            return index + 1
+        if char == "\\" and not literal:
+            index += 2
+            continue
+        if char in "\r\n":
+            return index
+        index += 1
+    return len(text)
+
+
+def _toml_string_end(text: str, start: int) -> int:
+    quote = text[start]
+    if text.startswith(quote * 3, start):
+        return _skip_toml_triple_string(text, start, quote)
+    return _skip_toml_single_string(text, start, quote)
+
+
+def _mask_toml_strings_and_comments(text: str) -> str:
+    """字符级状态机：遮住字符串（基本 / 字面、单行 / 多行）与注释，保留换行。"""
+    pieces: list[str] = []
+    index = 0
+    while index < len(text):
+        char = text[index]
+        if char == "#":
+            end = index
+            while end < len(text) and text[end] not in "\r\n":
+                end += 1
+        elif char in ("'", '"'):
+            end = _toml_string_end(text, index)
+        else:
+            pieces.append(char)
+            index += 1
+            continue
+        pieces.append(TOML_MASK_CHARS.sub(" ", text[index:end]))
+        index = end
+    return "".join(pieces)
+
+
+def _decode_toml_unicode_escape(
+    text: str, index: int, width: int
+) -> tuple[str, int] | None:
+    digits = text[index : index + width]
+    if len(digits) != width or any(
+        char not in "0123456789abcdefABCDEF" for char in digits
+    ):
+        return None
+    codepoint = int(digits, 16)
+    if codepoint > 0x10FFFF or 0xD800 <= codepoint <= 0xDFFF:
+        return None
+    return chr(codepoint), index + width
+
+
+def _decode_toml_escape(text: str, index: int) -> tuple[str, int] | None:
+    """解码反斜杠后的一个 TOML 基本字符串转义；index 指向转义字符。"""
+    if index >= len(text):
+        return None
+    escape = text[index]
+    if escape in TOML_SIMPLE_ESCAPES:
+        return TOML_SIMPLE_ESCAPES[escape], index + 1
+    if escape not in ("u", "U"):
+        return None
+    return _decode_toml_unicode_escape(text, index + 1, 4 if escape == "u" else 8)
+
+
+def _parse_toml_basic_key(text: str, index: int) -> tuple[str, int] | None:
+    """解析从 index 处双引号开始的基本字符串键，返回键值与结束后一位。"""
+    chars: list[str] = []
+    index += 1
+    while index < len(text):
+        char = text[index]
+        if char == '"':
+            return "".join(chars), index + 1
+        if char in "\r\n":
+            return None
+        if char == "\\":
+            decoded = _decode_toml_escape(text, index + 1)
+            if decoded is None:
+                return None
+            value, index = decoded
+            chars.append(value)
+            continue
+        chars.append(char)
+        index += 1
+    return None
+
+
+def _parse_toml_quoted_key(text: str, index: int) -> tuple[str, int] | None:
+    if text[index] == "'":
+        end = text.find("'", index + 1)
+        if end < 0:
+            return None
+        return text[index + 1 : end], end + 1
+    return _parse_toml_basic_key(text, index)
+
+
+def _parse_toml_key_part(text: str, index: int) -> tuple[str, int] | None:
+    while index < len(text) and text[index] in " \t":
+        index += 1
+    if index >= len(text):
+        return None
+    if text[index] in ("'", '"'):
+        return _parse_toml_quoted_key(text, index)
+    match = TOML_BARE_KEY_PATTERN.match(text, index)
+    if match is None:
+        return None
+    return match.group(0), match.end()
+
+
+def _parse_toml_header_keys(inner: str) -> list[str] | None:
+    """解析 TOML 单层表头的点分键；支持空白与带引号键，非法内容返回 None。"""
+    keys: list[str] = []
+    index = 0
+    while True:
+        parsed = _parse_toml_key_part(inner, index)
+        if parsed is None:
+            return None
+        key, index = parsed
+        keys.append(key)
+        while index < len(inner) and inner[index] in " \t":
+            index += 1
+        if index == len(inner):
+            return keys
+        if inner[index] != ".":
+            return None
+        index += 1
+
+
+def _toml_canonical_heading(keys: list[str]) -> str:
+    parts = [
+        key
+        if TOML_BARE_KEY_PATTERN.fullmatch(key)
+        else json.dumps(key, ensure_ascii=False)
+        for key in keys
+    ]
+    return "[" + ".".join(parts) + "]"
+
+
+def _toml_headings_outside_strings(text: str) -> set[str]:
+    """旧解释器的 TOML 兜底扫描：遮掉字符串 / 注释后，解析真正的表头行并规范化键。"""
+    masked = _mask_toml_strings_and_comments(text)
+    # 只按 TOML 换行切分；str.splitlines() 还会在 U+0085/U+2028/U+2029 断行，
+    # 而掩码把字符串内的这些字符换成了空格，会与原行错位。
+    masked_lines = masked.split("\n")
+    original_lines = text.split("\n")
+    if len(masked_lines) != len(original_lines):
+        return set()
+    headings: set[str] = set()
+    for masked_line, original_line in zip(masked_lines, original_lines, strict=True):
+        stripped = masked_line.strip()
+        if (
+            stripped.startswith("[")
+            and stripped.endswith("]")
+            and not stripped.startswith("[[")
+        ):
+            start = len(masked_line) - len(masked_line.lstrip())
+            end = len(masked_line.rstrip())
+            if original_line[start] != "[" or original_line[end - 1] != "]":
+                continue
+            keys = _parse_toml_header_keys(original_line[start + 1 : end - 1])
+            if keys is not None:
+                headings.add(_toml_canonical_heading(keys))
+    return headings
+
+
+def _toml_tool_table(path: Path) -> dict[str, object] | None:
+    """用标准库 tomllib 读取 pyproject.toml 的 [tool] 表。
+
+    没有 tomllib（Python < 3.11）或文件不是合法 TOML 时返回 None，调用方退回状态机表头扫描；
+    返回空 dict 表示合法 TOML 但没有 [tool] 表。
+    """
+    try:
+        import tomllib
+    except ModuleNotFoundError:
+        return None
+    try:
+        data = tomllib.loads(path.read_text(encoding="utf-8", errors="replace"))
+    except (OSError, tomllib.TOMLDecodeError):
+        return None
+    tool = data.get("tool")
+    if not isinstance(tool, dict):
+        return {}
+    return {str(key): value for key, value in tool.items()}
+
+
+def _pyproject_type_markers(pyproject: Path) -> dict[str, list[str]]:
+    """识别 pyproject.toml 的 [tool.<类型检查器>] 声明；字符串 / 注释里的字样不算。"""
+    markers: dict[str, list[str]] = {}
+    tool_table = _toml_tool_table(pyproject)
+    if tool_table is not None:
+        for tool in TYPE_CHECKER_CHOICES:
+            if isinstance(tool_table.get(tool), dict):
+                markers.setdefault(tool, []).append(f"pyproject.toml [tool.{tool}]")
+        return markers
+    # 旧解释器或不合法的 TOML 才走这里，保留旧行为，不让配置探测直接崩溃。
+    text = pyproject.read_text(encoding="utf-8", errors="replace")
+    for heading in sorted(_toml_headings_outside_strings(text)):
+        for tool in TYPE_CHECKER_CHOICES:
+            if heading == f"[tool.{tool}]" or heading.startswith(f"[tool.{tool}."):
+                markers.setdefault(tool, []).append(f"pyproject.toml {heading}")
+    return markers
+
+
+def _file_markers(directory: Path) -> dict[str, list[str]]:
+    """存在的类型检查器配置文件（ty.toml / pyrefly.toml / pyrightconfig.json / mypy.ini 等）。"""
+    markers: dict[str, list[str]] = {}
+    for tool, names in TYPE_CONFIG_FILES:
+        found = [name for name in names if (directory / name).is_file()]
+        if found:
+            markers[tool] = found
+    return markers
+
+
+def _section_markers(directory: Path) -> dict[str, list[str]]:
+    """pyproject.toml / setup.cfg 里真正的 [tool.*] / [mypy] 节标题（只看节标题行）。"""
+    markers: dict[str, list[str]] = {}
+    pyproject = directory / PYPROJECT_NAME
+    if pyproject.is_file():
+        markers.update(_pyproject_type_markers(pyproject))
+    setup_cfg = directory / "setup.cfg"
+    if setup_cfg.is_file() and "[mypy]" in _section_headings(setup_cfg):
+        markers.setdefault("mypy", []).append("setup.cfg [mypy]")
+    return markers
+
+
+def _type_markers(directory: Path) -> dict[str, list[str]]:
+    """该项目目录声明了哪些类型检查器（只看存在的配置文件与真正的 section 标题）。"""
+    markers = _file_markers(directory)
+    for tool, items in _section_markers(directory).items():
+        markers.setdefault(tool, []).extend(items)
+    return markers
+
+
+def _find_type_markers(
+    cwd: Path, files: list[str]
+) -> tuple[Path, dict[str, list[str]]] | None:
+    """从 cwd 向上找最近的含类型检查器声明的目录；找不到再按首个目标文件父目录向上。"""
+    starts = [cwd]
+    if files:
+        starts.append(Path(files[0]).resolve().parent)
+    for start in starts:
+        for candidate in (start, *start.parents):
+            markers = _type_markers(candidate)
+            if markers:
+                return candidate, markers
+    return None
+
+
+def _parse_policy_int(value: object, label: str) -> int:
+    """策略里的阈值必须是正整数（bool 不算整数）。"""
+    if isinstance(value, bool) or not isinstance(value, int) or value <= 0:
+        raise PolicyError(f"{label} 必须是正整数，实际: {value!r}")
+    return value
+
+
+def _parse_policy_reason(value: object, label: str) -> str:
+    """策略里的理由必须是非空字符串（去首尾空白）。"""
+    if value is None:
+        return ""
+    if not isinstance(value, str):
+        raise PolicyError(f"{label} 必须是字符串，实际: {value!r}")
+    return value.strip()
+
+
+def _parse_type_checker(value: object, label: str) -> str:
+    """类型检查器名只认四个候选之一。"""
+    if not isinstance(value, str) or value not in TYPE_CHECKER_CHOICES:
+        raise PolicyError(
+            f"{label} 必须是 {' / '.join(TYPE_CHECKER_CHOICES)} 之一，实际: {value!r}"
+        )
+    return value
+
+
+def _parse_cross_check(value: object, label: str) -> tuple[str, ...]:
+    """cross_check 必须是候选名字符串数组，且自身不重复。"""
+    if not isinstance(value, list):
+        raise PolicyError(f"{label} 必须是字符串数组，实际: {value!r}")
+    items = [
+        _parse_type_checker(item, f"{label}[{index}]")
+        for index, item in enumerate(value)
+    ]
+    if len(items) != len(set(items)):
+        raise PolicyError(f"{label} 有重复项: {items}")
+    return tuple(items)
+
+
+def _require_nonempty_str(value: object, label: str) -> str:
+    """豁免字段必须是非空字符串（去首尾空白）。"""
+    if not isinstance(value, str) or not value.strip():
+        raise PolicyError(f"{label} 必须是非空字符串")
+    return value.strip()
+
+
+def _normalize_exemption_file(raw: str, label: str) -> str:
+    """豁免 file 必须是相对策略文件的规范化 POSIX 路径，不能绝对 / 越界。"""
+    raw_file = raw.replace("\\", "/")
+    if (
+        raw_file.startswith("/")
+        or re.match(r"^[A-Za-z]:", raw_file)
+        or ".." in raw_file.split("/")
+        or raw_file.endswith("/")
+    ):
+        raise PolicyError(
+            f"{label}.file 必须是相对策略文件的规范化 POSIX 路径"
+            f"（不含绝对路径 / .. / 尾随斜杠）: {raw_file!r}"
+        )
+    normalized = posixpath.normpath(raw_file)
+    if normalized in ("", ".") or normalized.startswith("../"):
+        raise PolicyError(f"{label}.file 不能为空或指向当前目录: {raw_file!r}")
+    return normalized
+
+
+def _parse_exemption(item: object, label: str, policy_dir: Path) -> ComplexityExemption:
+    """校验单条豁免 {file, function, reason} 并解析为绝对路径键。"""
+    if not isinstance(item, dict):
+        raise PolicyError(f"{label} 必须是对象")
+    keys = set(item)
+    unknown = sorted(keys - EXEMPTION_KEYS)
+    missing = sorted(EXEMPTION_KEYS - keys)
+    if unknown or missing:
+        raise PolicyError(f"{label} 键不符：未知 {unknown}，缺 {missing}")
+    file_name = _normalize_exemption_file(
+        _require_nonempty_str(item["file"], f"{label}.file"), label
+    )
+    return ComplexityExemption(
+        file=file_name,
+        function=_require_nonempty_str(item["function"], f"{label}.function"),
+        reason=_require_nonempty_str(item["reason"], f"{label}.reason"),
+        abs_path=os.path.normcase(str((policy_dir / file_name).resolve())),
+    )
+
+
+def _parse_exemptions(
+    value: object, policy_dir: Path
+) -> tuple[ComplexityExemption, ...]:
+    """复杂度豁免只认精确 {file, function, reason}：无 glob / 目录 / 正则豁免。"""
+    if value is None:
+        return ()
+    if not isinstance(value, list):
+        raise PolicyError(f"complexity.exemptions 必须是数组，实际: {value!r}")
+    return tuple(
+        _parse_exemption(item, f"complexity.exemptions[{index}]", policy_dir)
+        for index, item in enumerate(value)
+    )
+
+
+def _find_policy_path(args: argparse.Namespace, cwd: Path) -> Path | None:
+    """--config 优先（相对 cwd），否则从 cwd 向上找最近的 `.change-linter.json`。"""
+    if args.config:
+        path = Path(args.config)
+        if not path.is_absolute():
+            path = cwd / path
+        if not path.is_file():
+            raise PolicyError(f"--config 找不到策略文件: {args.config}")
+        return path
+    return next(
+        (
+            candidate / POLICY_FILENAME
+            for candidate in (cwd, *cwd.parents)
+            if (candidate / POLICY_FILENAME).is_file()
+        ),
+        None,
+    )
+
+
+def _read_policy_object(path: Path) -> dict[object, object]:
+    """读并解析策略 JSON；坏文件 / 非对象抛 PolicyError。"""
+    try:
+        raw = path.read_text(encoding="utf-8")
+    except OSError as exc:
+        raise PolicyError(f"无法读取策略文件 {path}: {exc}") from exc
+    try:
+        data: object = json.loads(raw)
+    except ValueError as exc:
+        raise PolicyError(f"策略文件不是合法 JSON（{path}）: {exc}") from exc
+    if not isinstance(data, dict):
+        raise PolicyError("策略文件顶层必须是 JSON 对象")
+    return data
+
+
+def _parse_complexity_mode(value: object) -> str:
+    """complexity.mode 只认 block / report-only。"""
+    if not isinstance(value, str) or value not in COMPLEXITY_MODES:
+        raise PolicyError(
+            f"complexity.mode 必须是 {' / '.join(COMPLEXITY_MODES)} 之一，实际: {value!r}"
+        )
+    return value
+
+
+def _parse_complexity_limits(complexity: dict[str, object]) -> tuple[int, int]:
+    """读取 new_limit / legacy_limit（缺省 8 / 12），并校验正整数与 new <= legacy。"""
+    new_limit = COMPLEXITY_NEW_LIMIT
+    if "new_limit" in complexity:
+        new_limit = _parse_policy_int(complexity["new_limit"], "complexity.new_limit")
+    legacy_limit = COMPLEXITY_LEGACY_LIMIT
+    if "legacy_limit" in complexity:
+        legacy_limit = _parse_policy_int(
+            complexity["legacy_limit"], "complexity.legacy_limit"
+        )
+    if new_limit > legacy_limit:
+        raise PolicyError(
+            f"complexity.new_limit（{new_limit}）不得大于 "
+            f"complexity.legacy_limit（{legacy_limit}）"
+        )
+    return new_limit, legacy_limit
+
+
+def _parse_complexity_section(
+    complexity: object, policy_dir: Path
+) -> tuple[str, int, int, str, tuple[ComplexityExemption, ...]]:
+    """校验整个 complexity 对象，返回 (mode, new_limit, legacy_limit, reason, exemptions)。"""
+    if not isinstance(complexity, dict):
+        raise PolicyError("complexity 必须是 JSON 对象")
+    unknown = sorted(set(complexity) - COMPLEXITY_POLICY_KEYS)
+    if unknown:
+        raise PolicyError(f"complexity 含未知键: {', '.join(unknown)}")
+    mode = (
+        _parse_complexity_mode(complexity["mode"]) if "mode" in complexity else "block"
+    )
+    new_limit, legacy_limit = _parse_complexity_limits(complexity)
+    reason = (
+        _parse_policy_reason(complexity["reason"], "complexity.reason")
+        if "reason" in complexity
+        else ""
+    )
+    exemptions = (
+        _parse_exemptions(complexity["exemptions"], policy_dir)
+        if "exemptions" in complexity
+        else ()
+    )
+    return mode, new_limit, legacy_limit, reason, exemptions
+
+
+def _load_policy(args: argparse.Namespace, cwd: Path) -> tuple[Path | None, Policy]:
+    """找并校验策略 JSON：--config 优先，否则从 cwd 向上找 `.change-linter.json`。
+
+    无策略文件返回默认空策略；文件存在但不合法（坏 JSON / 未知键 / 错类型 / 值域）
+    一律抛 PolicyError，在调用工具前退 1，不回落默认继续跑。
+    """
+    path = _find_policy_path(args, cwd)
+    if path is None:
+        return None, Policy()
+    data = _read_policy_object(path)
+    unknown_keys = sorted(str(key) for key in set(data) - POLICY_KEYS)
+    if unknown_keys:
+        raise PolicyError(f"策略文件含未知键: {', '.join(unknown_keys)}")
+    type_checker: str | None = None
+    if "type_checker" in data:
+        type_checker = _parse_type_checker(data["type_checker"], "type_checker")
+    cross_check: tuple[str, ...] = ()
+    if "cross_check" in data:
+        cross_check = _parse_cross_check(data["cross_check"], "cross_check")
+    mode = "block"
+    new_limit = COMPLEXITY_NEW_LIMIT
+    legacy_limit = COMPLEXITY_LEGACY_LIMIT
+    reason = ""
+    exemptions: tuple[ComplexityExemption, ...] = ()
+    if "complexity" in data:
+        mode, new_limit, legacy_limit, reason, exemptions = _parse_complexity_section(
+            data["complexity"], path.parent
+        )
+    return path, Policy(
+        path=str(path),
+        type_checker=type_checker,
+        cross_check=cross_check,
+        complexity_mode=mode,
+        complexity_new_limit=new_limit,
+        complexity_legacy_limit=legacy_limit,
+        complexity_reason=reason,
+        complexity_exemptions=exemptions,
+    )
+
+
+def _resolve_primary(
+    args: argparse.Namespace, policy: Policy, files: list[str], cwd: Path
+) -> tuple[str, str]:
+    """主类型检查器与来源：CLI > 策略文件 > 项目配置标记 > 可用性回退。"""
+    if args.type_checker:
+        return str(args.type_checker), "--type-checker"
+    if policy.type_checker:
+        source = f"策略文件 {Path(policy.path).name}" if policy.path else "策略文件"
+        return policy.type_checker, source
+    markers = _find_type_markers(cwd, files)
+    if markers is None:
+        available: str | None = next(
+            (tool for tool in TYPE_CHECKER_CHOICES if _tool_path(tool)), None
+        )
+        if available is None:
+            return TYPE_CHECKER_CHOICES[0], "未声明，按可用性回退（四者均未安装）"
+        return available, "未声明，按可用性回退"
+    tools = markers[1]
+    if len(tools) > 1:
+        detail = "；".join(
+            f"{tool}: {', '.join(items)}" for tool, items in sorted(tools.items())
+        )
+        raise PolicyError(
+            f"类型检查器配置冲突（{markers[0]}）：{detail}；"
+            f"请用 --type-checker 或 {POLICY_FILENAME} 显式指定主检查器"
+        )
+    primary = next(iter(tools))
+    return primary, f"项目配置 {', '.join(tools[primary])}"
+
+
+def _resolve_cross_check(
+    args: argparse.Namespace, policy: Policy, primary: str
+) -> tuple[tuple[str, ...], str]:
+    """交叉检查与来源：CLI 覆盖策略；重复或与主工具重名一律报错。"""
+    if args.cross_check:
+        cross = [str(item) for item in args.cross_check]
+        source = "--cross-check"
+    elif policy.cross_check:
+        cross = list(policy.cross_check)
+        source = "策略文件"
+    else:
+        cross = []
+        source = ""
+    if len(cross) != len(set(cross)):
+        raise PolicyError(f"cross_check 有重复项: {', '.join(cross)}")
+    if primary in cross:
+        raise PolicyError(f"cross_check 不得与主类型检查器 {primary} 重名")
+    return tuple(cross), source
+
+
+def _resolve_type_plan(
+    args: argparse.Namespace, policy: Policy, files: list[str], cwd: Path
+) -> TypePlan:
+    """解析唯一主类型检查器与交叉检查：CLI > 策略文件 > 项目配置 > 可用性回退。
+
+    同目录出现多种声明即冲突退 1，不按顺序猜；声明的主工具缺失也不换成别的工具。
+    """
+    primary, primary_source = _resolve_primary(args, policy, files, cwd)
+    cross, cross_source = _resolve_cross_check(args, policy, primary)
+    return TypePlan(
+        primary=primary,
+        primary_source=primary_source,
+        cross=cross,
+        cross_source=cross_source,
+    )
+
+
+def _policy_complexity_sources(policy: Policy) -> tuple[str, str]:
+    """策略是否真的改过模式 / 阈值：决定报告里的来源写「策略文件」还是「默认」。"""
+    mode_source = (
+        "策略文件" if policy.path and policy.complexity_mode != "block" else "默认"
+    )
+    limits_changed = (
+        policy.complexity_new_limit != COMPLEXITY_NEW_LIMIT
+        or policy.complexity_legacy_limit != COMPLEXITY_LEGACY_LIMIT
+    )
+    limit_source = "策略文件" if policy.path and limits_changed else "默认"
+    return mode_source, limit_source
+
+
+def _cli_complexity_mode(args: argparse.Namespace, default: str) -> tuple[str, str]:
+    """CLI 复杂度模式覆盖；未给时沿用策略 / 默认。"""
+    if args.complexity_report_only:
+        return "report-only", "--complexity-report-only"
+    if args.complexity_block:
+        return "block", "--complexity-block"
+    return default, ""
+
+
+def _cli_complexity_limit(value: object, flag: str) -> int | None:
+    """CLI 阈值覆盖必须为正整数；未给返回 None。"""
+    if value is None:
+        return None
+    if not isinstance(value, int) or isinstance(value, bool) or value <= 0:
+        raise PolicyError(f"{flag} 必须是正整数，实际: {value!r}")
+    return value
+
+
+def _resolve_complexity_policy(
+    args: argparse.Namespace, policy: Policy
+) -> ComplexityPolicy:
+    """合并 CLI 覆盖与策略 / 默认，并校验放宽必须带理由、阈值关系合法。"""
+    mode_source, limit_source = _policy_complexity_sources(policy)
+    mode = policy.complexity_mode
+    cli_mode, cli_mode_source = _cli_complexity_mode(args, mode)
+    if cli_mode_source:
+        mode, mode_source = cli_mode, cli_mode_source
+    new_limit = policy.complexity_new_limit
+    legacy_limit = policy.complexity_legacy_limit
+    cli_new = _cli_complexity_limit(args.complexity_new_limit, "--complexity-new-limit")
+    cli_legacy = _cli_complexity_limit(
+        args.complexity_legacy_limit, "--complexity-legacy-limit"
+    )
+    if cli_new is not None:
+        new_limit, limit_source = cli_new, "--complexity-new-limit"
+    if cli_legacy is not None:
+        legacy_limit = cli_legacy
+        limit_source = (
+            "--complexity-new-limit / --complexity-legacy-limit"
+            if cli_new is not None
+            else "--complexity-legacy-limit"
+        )
+    reason = policy.complexity_reason
+    reason_source = "策略文件" if policy.complexity_reason else ""
+    if args.complexity_reason is not None:
+        reason = str(args.complexity_reason).strip()
+        reason_source = "--complexity-reason"
+    if new_limit > legacy_limit:
+        raise PolicyError(
+            f"新代码阈值（{new_limit}）不得大于存量阈值（{legacy_limit}）"
+        )
+    relaxed = (
+        mode == "report-only"
+        or new_limit > COMPLEXITY_NEW_LIMIT
+        or legacy_limit > COMPLEXITY_LEGACY_LIMIT
+    )
+    if relaxed and not reason:
+        raise PolicyError(
+            "放宽复杂度门禁必须写明理由：用 --complexity-reason 或策略 complexity.reason 说明"
+        )
+    return ComplexityPolicy(
+        mode=mode,
+        new_limit=new_limit,
+        legacy_limit=legacy_limit,
+        reason=reason,
+        mode_source=mode_source,
+        limit_source=limit_source,
+        reason_source=reason_source,
+        exemptions=policy.complexity_exemptions,
+    )
+
+
+def _describe_complexity_policy(policy: ComplexityPolicy) -> str:
+    """复杂度模式行：明示模式、生效阈值、理由与来源；默认也说明为何继续阻断。"""
+    default_gate = (
+        policy.mode == "block"
+        and policy.new_limit == COMPLEXITY_NEW_LIMIT
+        and policy.legacy_limit == COMPLEXITY_LEGACY_LIMIT
+    )
+    if policy.mode == "report-only":
+        mode_text = "仅报告（不阻断）"
+    elif default_gate:
+        mode_text = "默认阻断"
+    else:
+        mode_text = "阻断"
+    head = f"{mode_text} → 新代码 >{policy.new_limit} / 存量 >{policy.legacy_limit}"
+    if policy.reason:
+        tail = f"理由：{policy.reason}"
+    elif default_gate:
+        tail = "默认沿用既有 8/12 门禁，不静默放松；放宽必须显式配置 / 开关并写明理由"
+    else:
+        tail = "（未提供理由）"
+    sources = f"模式: {policy.mode_source}；阈值: {policy.limit_source}"
+    if policy.reason_source:
+        sources += f"；理由: {policy.reason_source}"
+    return f"{head}；{tail}；来源：{sources}"
+
+
+def _print_policy_notes(
+    path: Path | None,
+    type_plan: TypePlan | None,
+    complexity: ComplexityPolicy,
+    has_py: bool,
+) -> None:
+    """打印策略来源 / 主类型检查器 / 复杂度模式，让放宽与选择在报告里可见。"""
+    if path is not None:
+        print(f"策略文件: {path}")
+    if type_plan is not None:
+        print(f"类型主检查器: {type_plan.primary}（来源：{type_plan.primary_source}）")
+        if type_plan.cross:
+            print(
+                f"交叉检查: {', '.join(type_plan.cross)}（来源：{type_plan.cross_source}）"
+            )
+    if has_py:
+        print(f"复杂度策略: {_describe_complexity_policy(complexity)}")
+
+
 def _build_ruff_checks(
     ruff: str, py_files: list[str], fast: bool, respect_config: bool
 ) -> list[Check]:
@@ -450,33 +1251,36 @@ def _build_type_checks(
     fast: bool,
     cwd: Path,
     project_scope: bool,
+    type_plan: TypePlan | None,
 ) -> list[Check]:
-    """该级别要求的类型检查器；--project-scope 时扫整个项目，否则只扫改动文件。
+    """按类型计划只构造主检查器（+ 显式 cross_check）；--project-scope 时扫整个项目。
 
-    --project-scope 抓「改公共签名破坏下游调用方」这类单文件检查必然漏报的问题；
-    ruff 与 bash 仍只查改动文件，避免存量风格噪音。
+    旧版按级别自动累加 ty + pyrefly + pyright + mypy；现在不再堆叠：
+    多工具只在 --cross-check / 策略 cross_check 下出现。L4 只有 mypy 被选中时沿用
+    --strict，其他主检查器的严格度交给项目自身配置；--project-scope 仍为显式 opt-in，
+    抓「改公共签名破坏下游调用方」这类单文件检查必然漏报的问题；ruff 与 bash 仍只查改动文件。
     """
-    wanted = set(LEVEL_TOOLS[level])
+    if type_plan is None:
+        return []
     type_target: tuple[str, ...] = (str(cwd),) if project_scope else tuple(py_files)
     checks: list[Check] = []
-    for tool, command in (
-        ("ty", ("check",)),
-        ("pyrefly", ("check",)),
-        ("pyright", ()),
-    ):
-        if tool in wanted and exe.get(tool):
-            env = PYRIGHT_ENV if tool == "pyright" else ()
+    for tool in (type_plan.primary, *type_plan.cross):
+        exe_path = exe.get(tool)
+        if not exe_path:
+            continue
+        if tool in ("ty", "pyrefly"):
+            checks.append(_make_check(tool, exe_path, ("check", *type_target)))
+        elif tool == "pyright":
+            checks.append(_make_check(tool, exe_path, type_target, PYRIGHT_ENV))
+        elif tool == "mypy":
+            # 默认隔离：mypy 用临时 cache-dir，避免写项目；L4 沿用 --strict，其他级别由项目配置
+            mypy_cache: tuple[str, ...] = (
+                () if fast else ("--cache-dir", str(temp_root / "mypy"))
+            )
+            strict: tuple[str, ...] = ("--strict",) if level == "L4" else ()
             checks.append(
-                _make_check(tool, str(exe[tool]), (*command, *type_target), env)
+                _make_check(tool, exe_path, (*strict, *mypy_cache, *type_target))
             )
-    if "mypy" in wanted and exe.get("mypy"):
-        # 默认隔离：mypy 用临时 cache-dir，避免写项目
-        mypy_cache = () if fast else ("--cache-dir", str(temp_root / "mypy"))
-        checks.append(
-            _make_check(
-                "mypy", str(exe["mypy"]), ("--strict", *mypy_cache, *type_target)
-            )
-        )
     return checks
 
 
@@ -549,13 +1353,17 @@ def _build_deps_check(pip_audit: str, target: tuple[str, ...]) -> Check:
     )
 
 
-def _build_complexity_check(ruff: str, py_files: list[str], fast: bool) -> Check:
-    """C901 复杂度：先按新代码阈值跑，超出的部分再由 diff 区分存量与新增。
+def _build_complexity_check(
+    ruff: str, py_files: list[str], fast: bool, policy: ComplexityPolicy
+) -> Check:
+    """C901 复杂度：按生效阈值里较低的那个先跑，超出的部分再由 diff 区分存量与新增。
 
     阈值判定不能交给 ruff 的退出码：存量 8~12 的函数要放过，只有新代码 >8
     或存量 >12 才算问题，因此单独成一条 check 并在结果里二次裁决。
+    策略可能把某一侧调得更严：取 min(new_limit, legacy_limit) 才不漏掉更严一侧的命中。
     """
     nocache = () if fast else ("--no-cache",)
+    threshold = min(policy.new_limit, policy.legacy_limit)
     return _make_check(
         COMPLEXITY_LABEL,
         ruff,
@@ -564,7 +1372,7 @@ def _build_complexity_check(ruff: str, py_files: list[str], fast: bool) -> Check
             "--select",
             COMPLEXITY_RULE,
             "--config",
-            f"lint.mccabe.max-complexity={COMPLEXITY_NEW_LIMIT}",
+            f"lint.mccabe.max-complexity={threshold}",
             "--output-format",
             "concise",
             *nocache,
@@ -584,20 +1392,23 @@ def _build_checks(
     project_scope: bool = False,
     respect_ruff_config: bool = False,
     deps_target: tuple[str, ...] | None = None,
+    type_plan: TypePlan | None = None,
+    complexity_policy: ComplexityPolicy | None = None,
 ) -> list[Check]:
     """按级别、已开启的轴与实际可用工具构造校验命令清单；不可用的工具自然缺席。
 
     两个正交轴不额外传布尔开关：`exe` 里有没有对应的可执行文件，就代表该轴是否开启
     （`_needed_tools` 只在开关打开时才把工具名加进探测清单）。
     """
+    policy = complexity_policy or ComplexityPolicy()
     checks: list[Check] = []
     ruff = exe.get("ruff")
     if py_files and ruff:
         checks.extend(_build_ruff_checks(ruff, py_files, fast, respect_ruff_config))
-        checks.append(_build_complexity_check(ruff, py_files, fast))
+        checks.append(_build_complexity_check(ruff, py_files, fast, policy))
         checks.extend(
             _build_type_checks(
-                level, py_files, exe, temp_root, fast, cwd, project_scope
+                level, py_files, exe, temp_root, fast, cwd, project_scope, type_plan
             )
         )
     elif py_files:
@@ -676,10 +1487,13 @@ def _render_complexity(
     new_hits: list[tuple[str, int, int]],
     legacy_hits: list[tuple[str, int, int]],
     tolerated: int,
+    exempted: list[tuple[str, int, int, str, str]],
+    missed: tuple[ComplexityExemption, ...],
+    policy: ComplexityPolicy,
 ) -> str:
-    """把复杂度裁决结果渲染成固定三段。"""
+    """把复杂度裁决结果渲染成固定三段，外加豁免明细与未命中告警。"""
     lines = [
-        f"新代码超限（>{COMPLEXITY_NEW_LIMIT}）{len(new_hits)} 处"
+        f"新代码超限（>{policy.new_limit}）{len(new_hits)} 处"
         + (
             ": "
             + "；".join(
@@ -688,7 +1502,7 @@ def _render_complexity(
             if new_hits
             else ""
         ),
-        f"存量超限（>{COMPLEXITY_LEGACY_LIMIT}）{len(legacy_hits)} 处"
+        f"存量超限（>{policy.legacy_limit}）{len(legacy_hits)} 处"
         + (
             ": "
             + "；".join(
@@ -697,14 +1511,30 @@ def _render_complexity(
             if legacy_hits
             else ""
         ),
-        f"存量容忍（{COMPLEXITY_NEW_LIMIT}~{COMPLEXITY_LEGACY_LIMIT}）{tolerated} 处",
+        f"存量容忍（{policy.new_limit}~{policy.legacy_limit}）{tolerated} 处",
     ]
+    if exempted:
+        lines.append(
+            f"已豁免（{len(exempted)} 处）: "
+            + "；".join(
+                f"{path}:{line} 复杂度 {value}（函数 `{name}`，理由：{reason}）"
+                for path, line, value, name, reason in exempted
+            )
+        )
+    if missed:
+        lines.append(
+            "豁免未命中（可能是改名 / 已清理）: "
+            + "；".join(
+                f"{item.file} 函数 `{item.function}`（理由：{item.reason}）"
+                for item in missed
+            )
+        )
     return "\n".join(lines)
 
 
-def _parse_complexity_findings(detail: str) -> list[tuple[str, int, int]]:
-    """从 ruff concise 输出里取出 (路径, 行号, 复杂度)。"""
-    findings: list[tuple[str, int, int]] = []
+def _parse_complexity_findings(detail: str) -> list[tuple[str, int, int, str]]:
+    """从 ruff concise 输出里取出 (路径, 行号, 复杂度, 函数名)。"""
+    findings: list[tuple[str, int, int, str]] = []
     for line in detail.splitlines():
         match = C901_LINE.match(line.strip())
         if match is not None:
@@ -713,36 +1543,74 @@ def _parse_complexity_findings(detail: str) -> list[tuple[str, int, int]]:
                     match.group("path"),
                     int(match.group("line")),
                     int(match.group("value")),
+                    match.group("name"),
                 )
             )
     return findings
 
 
+def _normalized_target(path: str, cwd: Path) -> str:
+    """把 ruff 输出的路径归一到绝对路径（Windows 下忽略大小写），供豁免精确匹配。"""
+    candidate = Path(path)
+    if not candidate.is_absolute():
+        candidate = cwd / candidate
+    return os.path.normcase(str(candidate.resolve()))
+
+
 def _classify_complexity(
-    findings: list[tuple[str, int, int]],
+    findings: list[tuple[str, int, int, str]],
     ranges: dict[str, list[tuple[int, int]]],
-) -> tuple[list[tuple[str, int, int]], list[tuple[str, int, int]], int]:
-    """把命中分成 (新代码超限, 存量超限, 存量容忍数)。"""
+    cwd: Path,
+    policy: ComplexityPolicy,
+) -> tuple[
+    list[tuple[str, int, int]],
+    list[tuple[str, int, int]],
+    int,
+    list[tuple[str, int, int, str, str]],
+    tuple[ComplexityExemption, ...],
+]:
+    """把命中分成 (新代码超限, 存量超限, 存量容忍数, 已豁免, 未命中的例外)。"""
     new_hits: list[tuple[str, int, int]] = []
     legacy_hits: list[tuple[str, int, int]] = []
+    exempted: list[tuple[str, int, int, str, str]] = []
     tolerated = 0
-    for path, line, value in findings:
+    by_key = {(item.abs_path, item.function): item for item in policy.exemptions}
+    matched: set[tuple[str, str]] = set()
+    for path, line, value, name in findings:
+        key = (_normalized_target(path, cwd), name)
+        exemption = by_key.get(key)
+        if exemption is not None:
+            exempted.append((path, line, value, name, exemption.reason))
+            matched.add(key)
+            continue
         spans = ranges.get(path, [])
         if any(start <= line <= end for start, end in spans):
-            new_hits.append((path, line, value))
-        elif value > COMPLEXITY_LEGACY_LIMIT:
+            if value > policy.new_limit:
+                new_hits.append((path, line, value))
+            else:
+                tolerated += 1
+        elif value > policy.legacy_limit:
             legacy_hits.append((path, line, value))
         else:
             tolerated += 1
-    return new_hits, legacy_hits, tolerated
+    missed = tuple(
+        item
+        for item in policy.exemptions
+        if (item.abs_path, item.function) not in matched
+    )
+    return new_hits, legacy_hits, tolerated, exempted, missed
 
 
-def _finalize_complexity(outcome: CheckOutcome, cwd: Path) -> CheckOutcome:
-    """按「新代码 >8 / 存量 >12」重判 C901 结果，并替换成可读的三段式输出。
+def _finalize_complexity(
+    outcome: CheckOutcome, cwd: Path, policy: ComplexityPolicy | None = None
+) -> CheckOutcome:
+    """按新代码 / 存量双阈值重判 C901 结果，并替换成可读的三段式输出。
 
-    改动过的函数按新代码阈值，同一次改动里没碰过的存量函数放宽到 12；
+    默认 8/12 与旧版一致；策略与 CLI 可改阈值 / 仅报告 / 精确豁免，但放宽必有理由。
+    改动过的函数按新代码阈值，同一次改动里没碰过的存量函数放宽到 legacy_limit；
     取不到 diff 信息时一律按存量口径，避免把老函数误判成新代码而制造噪音。
     """
+    active = policy or ComplexityPolicy()
     findings = _parse_complexity_findings(outcome.detail)
     if not findings:
         if outcome.passed:
@@ -751,24 +1619,33 @@ def _finalize_complexity(outcome: CheckOutcome, cwd: Path) -> CheckOutcome:
                 check=outcome.check,
                 passed=True,
                 detail=(
-                    f"无超限（新代码 >{COMPLEXITY_NEW_LIMIT} / "
-                    f"存量 >{COMPLEXITY_LEGACY_LIMIT}）"
+                    f"无超限（新代码 >{active.new_limit} / "
+                    f"存量 >{active.legacy_limit}）"
                 ),
             )
         # ruff 自身报错（例如文件找不到）：原样保留，别把真实错误吞掉
         return outcome
     ranges = _changed_line_ranges(
-        cwd, _tool_path(GIT), [path for path, _, _ in findings]
+        cwd, _tool_path(GIT), [path for path, _, _, _ in findings]
     )
-    new_hits, legacy_hits, tolerated = _classify_complexity(findings, ranges)
-    detail = _render_complexity(new_hits, legacy_hits, tolerated)
+    new_hits, legacy_hits, tolerated, exempted, missed = _classify_complexity(
+        findings, ranges, cwd, active
+    )
+    detail = _render_complexity(
+        new_hits, legacy_hits, tolerated, exempted, missed, active
+    )
     if tolerated and not new_hits and not legacy_hits:
-        detail += "\n存量函数放宽到 12；改动过的函数卡 8"
-    return CheckOutcome(
-        check=outcome.check,
-        passed=not (new_hits or legacy_hits),
-        detail=detail,
-    )
+        detail += (
+            f"\n存量函数放宽到 {active.legacy_limit}；改动过的函数卡 {active.new_limit}"
+        )
+    violations = len(new_hits) + len(legacy_hits)
+    if active.mode == "report-only":
+        if violations:
+            detail += f"\n仅报告模式：{violations} 处超限未阻断"
+        return CheckOutcome(
+            check=outcome.check, passed=True, detail=detail, advisory=violations
+        )
+    return CheckOutcome(check=outcome.check, passed=violations == 0, detail=detail)
 
 
 def _extract_json(text: str) -> object | None:
@@ -919,6 +1796,9 @@ def _report_sections(outcomes: list[CheckOutcome]) -> None:
             print(outcome.detail or "(无输出)")
         elif not outcome.passed:
             _print_outcome(outcome)
+        elif outcome.check.tool == COMPLEXITY_LABEL and outcome.advisory:
+            print("\n--- complexity（仅报告，不阻断） ---")
+            print(outcome.detail or "(无输出)")
         elif outcome.check.tool in (COMPLEXITY_LABEL, SECURITY_TOOL, DEPS_TOOL):
             # 通过时也打印：让「存量容忍了几处」「扫了多少依赖」可见，否则口径等于隐形
             print(f"\n--- {outcome.check.tool} ---")
@@ -979,6 +1859,18 @@ def _report_verdict(
             f"verify: 未完全通过 — {'；'.join(reasons)}，对应校验未真正执行，不得视为已通过"
         )
         return False
+    advisories = [
+        item
+        for item in outcomes
+        if item.check.tool == COMPLEXITY_LABEL and item.advisory
+    ]
+    if advisories:
+        unblocked = sum(item.advisory for item in advisories)
+        print(
+            f"verify: 通过 — 复杂度仅报告（{unblocked} 处超限未阻断），"
+            f"其余校验通过 ({label})"
+        )
+        return True
     print(f"verify: 全部通过 ({label})")
     return True
 
@@ -1033,6 +1925,46 @@ def _parse_args(argv: list[str] | None) -> argparse.Namespace:
         "--deps",
         action="store_true",
         help="叠加 pip-audit 依赖漏洞审计（需 lock 文件或 requirements*.txt，需联网）",
+    )
+    parser.add_argument(
+        "--type-checker",
+        choices=TYPE_CHECKER_CHOICES,
+        help="本次运行的主类型检查器（仅 L2–L4）；缺省按策略 / 项目配置 / 可用性回退解析",
+    )
+    parser.add_argument(
+        "--cross-check",
+        action="append",
+        choices=TYPE_CHECKER_CHOICES,
+        help="（可重复）额外叠加的类型检查器，仅 L2–L4；必须真实执行，缺失即降级",
+    )
+    parser.add_argument(
+        "--config",
+        help=f"显式指定策略 JSON（相对 cwd）；缺省从 cwd 向上找 {POLICY_FILENAME}",
+    )
+    mode_group = parser.add_mutually_exclusive_group()
+    mode_group.add_argument(
+        "--complexity-report-only",
+        action="store_true",
+        help="复杂度仅报告、不阻断；放宽必须由 --complexity-reason 写明理由",
+    )
+    mode_group.add_argument(
+        "--complexity-block",
+        action="store_true",
+        help="复杂度阻断（覆盖策略 mode）",
+    )
+    parser.add_argument(
+        "--complexity-new-limit",
+        type=int,
+        help=f"改动函数复杂度阈值（默认 {COMPLEXITY_NEW_LIMIT}；放宽须写明理由）",
+    )
+    parser.add_argument(
+        "--complexity-legacy-limit",
+        type=int,
+        help=f"存量函数复杂度阈值（默认 {COMPLEXITY_LEGACY_LIMIT}；放宽须写明理由）",
+    )
+    parser.add_argument(
+        "--complexity-reason",
+        help="复杂度放宽 / 仅报告的理由（也覆盖策略 complexity.reason）",
     )
     parser.add_argument("--probe", action="store_true", help="只打印工具清单后退出")
     parser.add_argument(
@@ -1134,14 +2066,16 @@ def _print_mode_notes(
     return tool_root, config_root is not None
 
 
-def _finalize_outcome(outcome: CheckOutcome, cwd: Path) -> CheckOutcome:
+def _finalize_outcome(
+    outcome: CheckOutcome, cwd: Path, complexity_policy: ComplexityPolicy | None = None
+) -> CheckOutcome:
     """按工具分派二次裁决。
 
     这三条都不看退出码，改由解析输出后自行判定：复杂度要分新代码与存量两档，
     bandit 命中即非零，pip-audit 的非零同时表示「有漏洞」与「跑挂了」。
     """
     if outcome.check.tool == COMPLEXITY_LABEL:
-        return _finalize_complexity(outcome, cwd)
+        return _finalize_complexity(outcome, cwd, complexity_policy)
     if outcome.check.tool == SECURITY_TOOL:
         return _finalize_security(outcome)
     if outcome.check.tool == DEPS_TOOL:
@@ -1157,6 +2091,8 @@ def _execute_checks(
     cwd: Path,
     respect_ruff_config: bool,
     deps_target: tuple[str, ...] | None = None,
+    type_plan: TypePlan | None = None,
+    complexity_policy: ComplexityPolicy | None = None,
 ) -> list[CheckOutcome]:
     """构造并并行执行全部校验命令；临时缓存目录用完即清。"""
     temp_root = Path(tempfile.mkdtemp(prefix="change-linter-"))
@@ -1172,12 +2108,14 @@ def _execute_checks(
             args.project_scope,
             respect_ruff_config,
             deps_target,
+            type_plan,
+            complexity_policy,
         )
         with ThreadPoolExecutor(max_workers=MAX_WORKERS) as pool:
             outcomes = list(pool.map(partial(_execute, cwd=cwd), checks))
     finally:
         shutil.rmtree(temp_root, ignore_errors=True)
-    return [_finalize_outcome(item, cwd) for item in outcomes]
+    return [_finalize_outcome(item, cwd, complexity_policy) for item in outcomes]
 
 
 def _axis_label(level: str, has_files: bool, security: bool, deps: bool) -> str:
@@ -1222,6 +2160,71 @@ def _prepare_axes(
     return deps_target, notes
 
 
+def _files_precheck(args: argparse.Namespace, cwd: Path) -> bool:
+    """--files 指定的路径必须存在（相对 cwd 解析）；不合法时打印并返回 False。"""
+    if not args.files:
+        return True
+    absent = [name for name in args.files if not (cwd / name).exists()]
+    if not absent:
+        return True
+    print(f"--files 找不到文件: {', '.join(absent)}")
+    print(f"--files 相对当前工作目录解析（{cwd}），也可直接传绝对路径")
+    print("verify: 未校验 — 不得视为已通过")
+    return False
+
+
+def _prepare_changed_files(
+    args: argparse.Namespace, cwd: Path
+) -> tuple[list[str], list[str], int]:
+    """收集改动文件；自动发现时排除本技能自身文件并提示删除跳过数。"""
+    py_files, sh_files, skipped = _collect_files(args, cwd, _tool_path(GIT))
+    if not args.files:
+        py_files, removed_py = _drop_own_files(py_files)
+        sh_files, removed_sh = _drop_own_files(sh_files)
+        if removed_py + removed_sh:
+            print(
+                f"已排除本技能自身文件 {removed_py + removed_sh} 个"
+                "（确需检查请用 --files 显式指定）"
+            )
+    if skipped:
+        print(f"已跳过已删除文件 {skipped} 个（删除属合法改动，无需送检）")
+    return py_files, sh_files, skipped
+
+
+def _type_flags_allowed(args: argparse.Namespace) -> bool:
+    """L1 不做类型检查：--type-checker / --cross-check 只在 L2–L4 允许。"""
+    if args.level != "L1" or not (args.type_checker or args.cross_check):
+        return True
+    print("L1 不做类型检查：--type-checker / --cross-check 仅适用于 L2–L4")
+    print("verify: 未校验 — 不得视为已通过")
+    return False
+
+
+def _policy_phase(
+    args: argparse.Namespace, cwd: Path, py_files: list[str]
+) -> tuple[Path | None, ComplexityPolicy, TypePlan | None] | None:
+    """解析并校验策略 / 复杂度规则 / 类型计划；非法时打印并返回 None。"""
+    try:
+        policy_path, policy = _load_policy(args, cwd)
+        complexity_policy = _resolve_complexity_policy(args, policy)
+        type_plan: TypePlan | None = None
+        if py_files and args.level in ("L2", "L3", "L4"):
+            type_plan = _resolve_type_plan(args, policy, py_files, cwd)
+    except PolicyError as exc:
+        print(f"策略配置无效: {exc}")
+        print("verify: 未校验 — 不得视为已通过")
+        return None
+    _print_policy_notes(policy_path, type_plan, complexity_policy, bool(py_files))
+    return policy_path, complexity_policy, type_plan
+
+
+def _type_tools_of(type_plan: TypePlan | None) -> tuple[str, ...]:
+    """本次需要探测的类型工具：唯一主检查器 + 显式交叉检查。"""
+    if type_plan is None:
+        return ()
+    return (type_plan.primary, *type_plan.cross)
+
+
 def main(argv: list[str] | None = None) -> int:
     """入口。"""
     args = _parse_args(argv)
@@ -1232,43 +2235,50 @@ def main(argv: list[str] | None = None) -> int:
         _print_probe(_probe(PROBE_TOOLS))
         return 0
 
-    if args.files:
-        absent = [name for name in args.files if not (cwd / name).exists()]
-        if absent:
-            print(f"--files 找不到文件: {', '.join(absent)}")
-            print(f"--files 相对当前工作目录解析（{cwd}），也可直接传绝对路径")
-            print("verify: 未校验 — 不得视为已通过")
-            return 1
+    if not _files_precheck(args, cwd):
+        return 1
 
-    py_files, sh_files, skipped = _collect_files(args, cwd, _tool_path(GIT))
-    if not args.files:
-        py_files, removed_py = _drop_own_files(py_files)
-        sh_files, removed_sh = _drop_own_files(sh_files)
-        if removed_py + removed_sh:
-            print(
-                f"已排除本技能自身文件 {removed_py + removed_sh} 个（确需检查请用 --files 显式指定）"
-            )
-    if skipped:
-        print(f"已跳过已删除文件 {skipped} 个（删除属合法改动，无需送检）")
+    py_files, sh_files, skipped = _prepare_changed_files(args, cwd)
     empty_verdict = _handle_empty_changes(args, py_files, sh_files, skipped)
     if empty_verdict is not None:
         return empty_verdict
 
+    if not _type_flags_allowed(args):
+        return 1
+
     tool_root, respect_ruff_config = _print_mode_notes(args, py_files, sh_files, cwd)
+
+    plan = _policy_phase(args, cwd, py_files)
+    if plan is None:
+        return 1
+    _, complexity_policy, type_plan = plan
+
     py_files = _relativize(py_files, tool_root)
     sh_files = _relativize(sh_files, tool_root)
-
     deps_target, notes = _prepare_axes(args, py_files, tool_root)
 
     needed = _needed_tools(
-        args.level, bool(py_files), bool(sh_files), args.security, args.deps
+        args.level,
+        bool(py_files),
+        bool(sh_files),
+        args.security,
+        args.deps,
+        _type_tools_of(type_plan),
     )
     exe = _resolve_missing(needed, cwd, args.install_missing)
     missing = [tool for tool in needed if exe[tool] is None]
     hard = [tool for tool in missing if tool in REQUIRED_TOOLS]
     degraded = [tool for tool in missing if tool in DEGRADABLE_TOOLS]
     outcomes = _execute_checks(
-        args, py_files, sh_files, exe, tool_root, respect_ruff_config, deps_target
+        args,
+        py_files,
+        sh_files,
+        exe,
+        tool_root,
+        respect_ruff_config,
+        deps_target,
+        type_plan,
+        complexity_policy,
     )
     label = _axis_label(
         args.level, bool(py_files or sh_files), args.security, args.deps

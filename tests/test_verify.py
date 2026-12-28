@@ -16,10 +16,12 @@
 
 from __future__ import annotations
 
+import argparse
 import hashlib
 import importlib.util
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -157,7 +159,7 @@ def branched_function(name: str, count: int) -> str:
     return f"def {name}(value: int) -> int:\n{body}    return -1\n"
 
 
-def load_verify_module():
+def load_verify_module() -> Any:
     """按路径加载 verify.py 供进程内断言（黑盒用例仍走子进程）。
 
     必须先注册进 sys.modules：dataclass 装饰器会在装饰期回查 sys.modules[__module__]，
@@ -334,15 +336,12 @@ class VerifyCliTest(CliTestCase):
     def test_project_scope_catches_downstream_breakage(self) -> None:
         """--project-scope 让类型工具扫整个项目：改签名破坏的下游调用方必须被扫出。
 
-        默认只查改动文件——a.py 改了签名、clean 的 caller.py 不在检查范围，漏报；
-        项目级扫描时 caller.py 的存量类型错误被暴露。
-
-        慢测：两次 L3 要依次起 ruff + ty + pyrefly + pyright 并各扫一遍项目目录；
-        pyright 的版本查询已在 verify.py 里关掉（`PYRIGHT_PYTHON_IGNORE_WARNINGS=1`），
-        这条不再联网，只是仍比其余用例慢。
+        新版 L3 不再自动并列 pyrefly / pyright，只跑唯一主检查器；默认只查改动文件——
+        a.py 改了签名、clean 的 caller.py 不在检查范围；显式 --project-scope 才扫整个项目。
+        慢测：多起一次真实类型检查器并扫项目目录。
         """
-        if not shutil.which("pyrefly"):
-            self.skipTest("需要 pyrefly 才能覆盖项目级类型扫描")
+        if not shutil.which("ty"):
+            self.skipTest("需要 ty 才能覆盖项目级类型扫描")
         repo = self.make_repo(
             {
                 "a.py": "def f(x: int) -> int:\n    return x\n",
@@ -363,12 +362,11 @@ class VerifyCliTest(CliTestCase):
         )
         _, default_out = self.run_cli(VERIFY, repo, "--level", "L3")
         self.assertNotIn("caller.py", default_out, "默认模式不应检查未改动的 caller.py")
-        # 退出码不作判据：本机缺 ty 时 L3 恒退 1（降级），只看输出里是否扫出 caller.py
         scoped_code, scoped_out = self.run_cli(
             VERIFY, repo, "--level", "L3", "--project-scope"
         )
-        self.assertIn("caller.py", scoped_out, "项目级扫描应扫出 caller.py 的类型错误")
         self.assertEqual(scoped_code, 1)
+        self.assertIn("caller.py", scoped_out, "项目级扫描应扫出 caller.py 的类型错误")
 
     def test_project_ruff_config_takes_precedence(self) -> None:
         """项目自带 ruff 配置时不传兜底参数：项目行宽 200 要盖过脚本默认的 120。"""
@@ -437,13 +435,26 @@ class VerifyCliTest(CliTestCase):
         self.assertIn("shellcheck", out)
 
     def test_missing_type_checker_never_reports_full_pass(self) -> None:
-        """类型检查器缺失时降级，但绝不能报「全部通过」。"""
-        if shutil.which("ty"):
-            self.skipTest("本机装了 ty，无法覆盖降级分支")
+        """策略声明的主类型检查器缺失时降级，但绝不能报「全部通过」，也不静默换成别的工具。"""
         repo = self.make_repo({"app.py": CLEAN_PY})
-        code, out = self.run_cli(VERIFY, repo, "--level", "L2", "--files", "app.py")
+        (repo / ".change-linter.json").write_text(
+            json.dumps({"type_checker": "pyrefly"}), encoding="utf-8"
+        )
+        code, out = self.run_cli(
+            VERIFY,
+            repo,
+            "--level",
+            "L2",
+            "--files",
+            "app.py",
+            path=self.empty_path_dir(),
+        )
         self.assertEqual(code, 1)
-        self.assertIn("未真正执行", out)
+        self.assertIn(
+            "类型主检查器: pyrefly（来源：策略文件 .change-linter.json）", out
+        )
+        self.assertIn("pyrefly → uv tool install pyrefly --upgrade", out)
+        self.assertNotIn("全部通过", out)
 
     def test_excludes_own_installed_copy(self) -> None:
         """技能装进项目后，它自身的副本不该被当成用户的改动。"""
@@ -526,6 +537,234 @@ class VerifyCliTest(CliTestCase):
         self.assertNotIn("未安装", bash_line, out)
 
 
+TYPE_CANDIDATES = ("ty", "pyrefly", "pyright", "mypy")
+
+
+@unittest.skipIf(not GIT, "需要 git 才能构造临时仓库")
+class TypePolicyCliTest(CliTestCase):
+    """类型检查器策略（P1-5）的 CLI 行为：单主工具、显式 cross_check、策略文件与冲突。"""
+
+    def test_l2_default_runs_single_primary_type_checker(self) -> None:
+        """L2 默认只跑唯一主检查器（无声明按可用性回退），不再同时跑 ty + pyrefly。"""
+        primary = next((name for name in TYPE_CANDIDATES if shutil.which(name)), None)
+        if primary is None:
+            self.skipTest("本机没有任何候选类型检查器")
+        repo = self.make_repo({"app.py": CLEAN_PY})
+        code, out = self.run_cli(VERIFY, repo, "--level", "L2", "--files", "app.py")
+        self.assertEqual(code, 0, out)
+        self.assertIn(f"类型主检查器: {primary}（来源：未声明，按可用性回退）", out)
+        exec_line = next(line for line in out.splitlines() if line.startswith("执行:"))
+        self.assertIn(f"{primary} ✓", exec_line)
+        for name in TYPE_CANDIDATES:
+            if name != primary:
+                self.assertNotIn(f"{name} ✓", exec_line)
+
+    def test_cross_check_adds_second_type_tool(self) -> None:
+        """--cross-check 显式叠加第二个类型检查器，除它之外不多跑别的。"""
+        if not (shutil.which("ty") and shutil.which("pyrefly")):
+            self.skipTest("需要 ty 与 pyrefly 才能覆盖交叉检查")
+        repo = self.make_repo({"app.py": CLEAN_PY})
+        code, out = self.run_cli(
+            VERIFY,
+            repo,
+            "--level",
+            "L2",
+            "--files",
+            "app.py",
+            "--type-checker",
+            "ty",
+            "--cross-check",
+            "pyrefly",
+        )
+        self.assertEqual(code, 0, out)
+        self.assertIn("类型主检查器: ty（来源：--type-checker）", out)
+        self.assertIn("交叉检查: pyrefly（来源：--cross-check）", out)
+        exec_line = next(line for line in out.splitlines() if line.startswith("执行:"))
+        self.assertIn("ty ✓", exec_line)
+        self.assertIn("pyrefly ✓", exec_line)
+        self.assertNotIn("pyright ✓", exec_line)
+
+    def test_type_flags_are_rejected_at_l1(self) -> None:
+        """L1 不做类型检查：--type-checker / --cross-check 仅适用于 L2–L4。"""
+        repo = self.make_repo({"app.py": CLEAN_PY})
+        code, out = self.run_cli(
+            VERIFY,
+            repo,
+            "--level",
+            "L1",
+            "--files",
+            "app.py",
+            "--type-checker",
+            "ty",
+        )
+        self.assertEqual(code, 1, out)
+        self.assertIn("L1 不做类型检查", out)
+        self.assertNotIn("后置校验", out)
+
+    def test_invalid_policy_fails_before_tools_run(self) -> None:
+        """未知策略键必须在调用工具前响亮失败，不回落默认继续跑。"""
+        repo = self.make_repo({"app.py": CLEAN_PY})
+        (repo / ".change-linter.json").write_text(
+            '{"type_checke": "ty"}', encoding="utf-8"
+        )
+        code, out = self.run_cli(VERIFY, repo, "--level", "L2", "--files", "app.py")
+        self.assertEqual(code, 1, out)
+        self.assertIn("策略配置无效", out)
+        self.assertIn("未知键", out)
+        self.assertNotIn("后置校验", out)
+        self.assertNotIn("全部通过", out)
+
+    def test_bad_json_policy_fails(self) -> None:
+        """坏 JSON 同样退 1：不能当作没有策略而静默放过。"""
+        repo = self.make_repo({"app.py": CLEAN_PY})
+        (repo / ".change-linter.json").write_text("{oops", encoding="utf-8")
+        code, out = self.run_cli(VERIFY, repo, "--level", "L1", "--files", "app.py")
+        self.assertEqual(code, 1, out)
+        self.assertIn("不是合法 JSON", out)
+
+
+@unittest.skipIf(not GIT, "需要 git 才能构造临时仓库")
+class ComplexityPolicyCliTest(CliTestCase):
+    """复杂度策略（P2-9）的 CLI 行为：默认阻断、仅报告 / 放宽须理由、精确豁免。"""
+
+    def write_policy(self, repo: Path, data: dict[str, Any]) -> None:
+        (repo / ".change-linter.json").write_text(json.dumps(data), encoding="utf-8")
+
+    def test_report_only_requires_reason_and_never_claims_full_pass(self) -> None:
+        """仅报告必须有理由；命中时退 0，但不得写「全部通过」。"""
+        repo = self.make_repo({"app.py": branched_function("noisy", 10)})
+        code, out = self.run_cli(
+            VERIFY,
+            repo,
+            "--level",
+            "L1",
+            "--files",
+            "app.py",
+            "--complexity-report-only",
+        )
+        self.assertEqual(code, 1, out)
+        self.assertIn("必须写明理由", out)
+        self.assertNotIn("后置校验", out)
+        code, out = self.run_cli(
+            VERIFY,
+            repo,
+            "--level",
+            "L1",
+            "--files",
+            "app.py",
+            "--complexity-report-only",
+            "--complexity-reason",
+            "实验阶段",
+        )
+        self.assertEqual(code, 0, out)
+        self.assertIn("新代码超限（>8）1 处", out)
+        self.assertIn("complexity（仅报告，不阻断）", out)
+        self.assertIn("未阻断", out)
+        self.assertNotIn("全部通过", out)
+
+    def test_relaxed_limits_require_reason_and_use_effective_thresholds(self) -> None:
+        """放宽新代码阈值必须带理由；生效阈值与理由要进报告。"""
+        repo = self.make_repo({"app.py": branched_function("noisy", 10)})
+        code, out = self.run_cli(
+            VERIFY,
+            repo,
+            "--level",
+            "L1",
+            "--files",
+            "app.py",
+            "--complexity-new-limit",
+            "12",
+        )
+        self.assertEqual(code, 1, out)
+        self.assertIn("必须写明理由", out)
+        code, out = self.run_cli(
+            VERIFY,
+            repo,
+            "--level",
+            "L1",
+            "--files",
+            "app.py",
+            "--complexity-new-limit",
+            "12",
+            "--complexity-reason",
+            "集中分派",
+        )
+        self.assertEqual(code, 0, out)
+        self.assertIn("新代码 >12", out)
+        self.assertIn("集中分派", out)
+        self.assertIn("无超限（新代码 >12 / 存量 >12）", out)
+        self.assertNotIn("新代码超限（>8）", out)
+
+    def test_policy_exemption_exact_match_and_missed_warning(self) -> None:
+        """函数级豁免按 (file, function) 精确匹配；未命中只告警，不伪造失败。"""
+        repo = self.make_repo({"app.py": branched_function("legacy_noisy", 13)})
+        self.commit_all(repo)
+        with (repo / "app.py").open("a", encoding="utf-8", newline="\n") as handle:
+            handle.write("\n\ndef touched(value: int) -> int:\n    return value\n")
+        self.write_policy(
+            repo,
+            {
+                "complexity": {
+                    "exemptions": [
+                        {
+                            "file": "app.py",
+                            "function": "legacy_noisy",
+                            "reason": "状态机分派不可拆",
+                        },
+                        {"file": "app.py", "function": "gone_fn", "reason": "旧函数"},
+                    ]
+                }
+            },
+        )
+        code, out = self.run_cli(VERIFY, repo, "--level", "L1", "--files", "app.py")
+        self.assertEqual(code, 0, out)
+        self.assertIn("已豁免（1 处）", out)
+        self.assertIn("legacy_noisy", out)
+        self.assertIn("状态机分派不可拆", out)
+        self.assertIn("豁免未命中", out)
+        self.assertIn("gone_fn", out)
+
+    def test_exemption_does_not_swallow_other_ruff_failures(self) -> None:
+        """豁免只影响复杂度 C901；同一文件里的 ruff 其它规则失败仍照常失败。"""
+        repo = self.make_repo(
+            {"app.py": "import os\n\n" + branched_function("noisy", 10)}
+        )
+        self.write_policy(
+            repo,
+            {
+                "complexity": {
+                    "exemptions": [
+                        {"file": "app.py", "function": "noisy", "reason": "集中分派"}
+                    ]
+                }
+            },
+        )
+        code, out = self.run_cli(VERIFY, repo, "--level", "L1", "--files", "app.py")
+        self.assertEqual(code, 1, out)
+        self.assertIn("F401", out)
+        self.assertIn("已豁免（1 处）", out)
+
+    def test_report_only_does_not_swallow_other_ruff_failures(self) -> None:
+        """仅报告只把 C901 命中降为 advisory；其它规则失败仍退 1。"""
+        repo = self.make_repo(
+            {"app.py": "import os\n\n" + branched_function("noisy", 10)}
+        )
+        code, out = self.run_cli(
+            VERIFY,
+            repo,
+            "--level",
+            "L1",
+            "--files",
+            "app.py",
+            "--complexity-report-only",
+            "--complexity-reason",
+            "实验阶段",
+        )
+        self.assertEqual(code, 1, out)
+        self.assertIn("F401", out)
+        self.assertNotIn("全部通过", out)
+
+
 def make_outcome(tool: str, detail: str, passed: bool = False):
     """构造一条校验结果，供两个轴的进程内断言使用。"""
     verify = load_verify_module()
@@ -565,7 +804,7 @@ class AxisCliTest(CliTestCase):
 class IntegrationSlowTest(CliTestCase):
     """默认不跑的集成用例：真起外部工具，且需要网络。
 
-    按 AGENTS §3「真外部依赖只进默认不跑的集成测试」归到这里：默认模式跳过并显式计数，
+    按测试口径「真外部依赖只进默认不跑的集成测试」归到这里：默认模式跳过并显式计数，
     由 `CS_SLOW=1` 或 CI / 容器环境显式开启。
     """
 
@@ -700,6 +939,559 @@ class AxisFinalizeTest(unittest.TestCase):
         self.assertTrue({"B", "UP", "DTZ"} <= selected)
 
 
+class PolicyUnitTest(unittest.TestCase):
+    """策略解析 / 类型计划 / 复杂度裁决的进程内断言（不依赖本机装了哪些工具）。"""
+
+    def setUp(self) -> None:
+        self.tmp = Path(tempfile.mkdtemp(prefix="coding-skills-policy-"))
+        self.addCleanup(lambda: shutil.rmtree(self.tmp, ignore_errors=True))
+        self.verify = load_verify_module()
+
+    def make_args(self, **overrides: Any) -> Any:
+        base: dict[str, Any] = {
+            "type_checker": None,
+            "cross_check": None,
+            "config": None,
+            "complexity_report_only": False,
+            "complexity_block": False,
+            "complexity_new_limit": None,
+            "complexity_legacy_limit": None,
+            "complexity_reason": None,
+            "level": "L2",
+        }
+        base.update(overrides)
+        return argparse.Namespace(**base)
+
+    def tool_paths(self, available: set[str]) -> Callable[[str], str | None]:
+        """伪造工具探测：只让 available 里的工具“已安装”。"""
+        return lambda name: f"{name}.exe" if name in available else None
+
+    def test_type_plan_precedence_cli_over_policy_over_markers(self) -> None:
+        repo = self.tmp / "repo"
+        repo.mkdir()
+        (repo / "pyproject.toml").write_text(
+            "[tool.mypy]\nstrict = true\n", encoding="utf-8", newline="\n"
+        )
+        verify = self.verify
+        policy = verify.Policy(
+            path=str(repo / ".change-linter.json"), type_checker="pyright"
+        )
+        with mock.patch.object(
+            verify,
+            "_tool_path",
+            side_effect=self.tool_paths({"ty", "pyrefly", "pyright", "mypy"}),
+        ):
+            plan = verify._resolve_type_plan(
+                self.make_args(type_checker="ty"), policy, [], repo
+            )
+            self.assertEqual(plan.primary, "ty")
+            self.assertEqual(plan.primary_source, "--type-checker")
+            plan = verify._resolve_type_plan(self.make_args(), policy, [], repo)
+            self.assertEqual(plan.primary, "pyright")
+            self.assertIn("策略文件", plan.primary_source)
+            plan = verify._resolve_type_plan(
+                self.make_args(), verify.Policy(), [], repo
+            )
+            self.assertEqual(plan.primary, "mypy")
+            self.assertIn("项目配置", plan.primary_source)
+            self.assertIn("pyproject.toml [tool.mypy]", plan.primary_source)
+
+    def test_type_marker_files_are_recognized(self) -> None:
+        repo = self.tmp / "repo-markers"
+        repo.mkdir()
+        (repo / "pyrightconfig.json").write_text("{}\n", encoding="utf-8")
+        plan = self.verify._resolve_type_plan(
+            self.make_args(), self.verify.Policy(), [], repo
+        )
+        self.assertEqual(plan.primary, "pyright")
+        self.assertIn("pyrightconfig.json", plan.primary_source)
+        (repo / "pyrightconfig.json").unlink()
+        (repo / "setup.cfg").write_text("[mypy]\nstrict = true\n", encoding="utf-8")
+        plan = self.verify._resolve_type_plan(
+            self.make_args(), self.verify.Policy(), [], repo
+        )
+        self.assertEqual(plan.primary, "mypy")
+        self.assertIn("setup.cfg [mypy]", plan.primary_source)
+
+    def test_toml_strings_and_comments_are_not_type_markers(self) -> None:
+        """TOML 多行字符串 / 注释中的 [tool.ty] 不算节标题：真实 [tool.mypy] 仍选 mypy。"""
+        repo = self.tmp / "repo-toml-strings"
+        repo.mkdir()
+        content = (
+            '[project]\nname = "demo"\n'
+            'description = """\n[tool.ty]\n"""\n'
+            "literal = '''\n[tool.pyrefly]\n'''\n"
+            'note = "not a table [tool.pyright]"\n'
+            "# [tool.pyright]\n\n"
+            "[tool.mypy]\nstrict = true\n"
+        )
+        (repo / "pyproject.toml").write_text(content, encoding="utf-8")
+        markers = self.verify._type_markers(repo)
+        self.assertIn("mypy", markers)
+        for absent in ("ty", "pyrefly", "pyright"):
+            self.assertNotIn(absent, markers)
+        plan = self.verify._resolve_type_plan(
+            self.make_args(), self.verify.Policy(), [], repo
+        )
+        self.assertEqual(plan.primary, "mypy")
+        self.assertIn("项目配置", plan.primary_source)
+        self.assertEqual(
+            self.verify._toml_headings_outside_strings(content),
+            {"[project]", "[tool.mypy]"},
+        )
+
+    def test_toml_fallback_handles_multiline_escapes_without_tomllib(self) -> None:
+        """无 tomllib 的兜底状态机：转义引号 / 续行 / 字面串 / 注释不产生假表头，真冲突仍报。"""
+        esc_content = (
+            "[project]\n"
+            'name = "demo"\n'
+            'description = """\n'
+            'A \\"""\n'
+            "[tool.ty]\n"
+            "line ending \\\n"
+            "[tool.pyright]\n"
+            '"""\n'
+            "literal = '''\n"
+            "[tool.pyrefly]\n"
+            "'''\n"
+            'quoted = "say \\"[tool.ty]\\" here"\n'
+            "single = '[tool.ty]'\n"
+            "# [tool.ty]\n"
+            "# [tool.pyright]\n\n"
+            "[tool.mypy]\nstrict = true\n"
+        )
+        self.assertEqual(
+            self.verify._toml_headings_outside_strings(esc_content),
+            {"[project]", "[tool.mypy]"},
+        )
+        repo = self.tmp / "repo-toml-fallback"
+        repo.mkdir()
+        (repo / "pyproject.toml").write_text(esc_content, encoding="utf-8")
+        self.assertEqual(set(self.verify._type_markers(repo)), {"mypy"})
+        with mock.patch.dict(sys.modules, {"tomllib": None}):
+            markers = self.verify._type_markers(repo)
+            self.assertIn("mypy", markers)
+            for absent in ("ty", "pyrefly", "pyright"):
+                self.assertNotIn(absent, markers)
+            plan = self.verify._resolve_type_plan(
+                self.make_args(), self.verify.Policy(), [], repo
+            )
+            self.assertEqual(plan.primary, "mypy")
+            self.assertIn("项目配置", plan.primary_source)
+            conflict = self.tmp / "repo-toml-conflict"
+            conflict.mkdir()
+            (conflict / "pyproject.toml").write_text(
+                '[tool.mypy]\nstrict = true\n[tool.pyright]\ntypeCheckingMode = "strict"\n',
+                encoding="utf-8",
+            )
+            with self.assertRaises(self.verify.PolicyError) as ctx:
+                self.verify._resolve_type_plan(
+                    self.make_args(), self.verify.Policy(), [], conflict
+                )
+            text = str(ctx.exception)
+            self.assertIn("[tool.mypy]", text)
+            self.assertIn("[tool.pyright]", text)
+
+    def test_toml_fallback_normalizes_header_formatting_without_tomllib(self) -> None:
+        """无 tomllib 兜底：空白 / 引号键表头按 TOML 规范化；数组表与非法表头忽略。"""
+        content = (
+            "[ tool.ty ] # comment\n"
+            "[tool . pyright]\n"
+            '[tool."pyrefly"]\n'
+            "[tool.'mypy']\n"
+            '[ tool . "ty" . sub ]\n'
+            '[tool."t\\u0079"]\n'
+            "[[tool.ty]]\n"
+            "[tool.]\n"
+            "[tool..ty]\n"
+        )
+        headings = self.verify._toml_headings_outside_strings(content)
+        self.assertEqual(
+            headings,
+            {
+                "[tool.ty]",
+                "[tool.pyright]",
+                "[tool.pyrefly]",
+                "[tool.mypy]",
+                "[tool.ty.sub]",
+            },
+        )
+        variants = {
+            "spaces": "[ tool.ty ]",
+            "dotted spaces": "[tool . ty]",
+            "quoted": '[tool."ty"]',
+            "literal quoted": "[tool.'ty']",
+            "mixed": '[ tool . "ty" ] # c',
+            "quoted escape": '[tool."t\\u0079"]',
+        }
+        for index, (label, header) in enumerate(variants.items()):
+            with self.subTest(label=label):
+                repo = self.tmp / f"repo-toml-header-{index}"
+                repo.mkdir()
+                (repo / "pyproject.toml").write_text(
+                    f"{header}\n[tool.mypy]\nstrict = true\n", encoding="utf-8"
+                )
+                with mock.patch.dict(sys.modules, {"tomllib": None}):
+                    markers = self.verify._type_markers(repo)
+                    self.assertIn("ty", markers)
+                    self.assertIn("mypy", markers)
+                    with self.assertRaises(self.verify.PolicyError) as ctx:
+                        self.verify._resolve_type_plan(
+                            self.make_args(), self.verify.Policy(), [], repo
+                        )
+                    text = str(ctx.exception)
+                    self.assertIn("[tool.ty]", text)
+                    self.assertIn("[tool.mypy]", text)
+        array_repo = self.tmp / "repo-toml-array"
+        array_repo.mkdir()
+        (array_repo / "pyproject.toml").write_text(
+            "[[tool.ty]]\n[tool.mypy]\nstrict = true\n", encoding="utf-8"
+        )
+        with mock.patch.dict(sys.modules, {"tomllib": None}):
+            self.assertEqual(set(self.verify._type_markers(array_repo)), {"mypy"})
+
+    def test_toml_fallback_line_alignment_survives_unicode_separators(self) -> None:
+        """无 tomllib 兜底只按 TOML 换行切分：字符串内 U+2028/U+2029/U+0085 不错位、不漏表头。"""
+        for index, separator in enumerate(("\u2028", "\u2029", "\u0085")):
+            with self.subTest(separator=f"U+{ord(separator):04X}"):
+                content = (
+                    "[project]\n"
+                    'name="x"\n'
+                    f'description="""a{separator}[tool.ty]\n"""\n'
+                    "[tool.mypy]\n"
+                    "strict=true\n"
+                )
+                self.assertEqual(
+                    self.verify._toml_headings_outside_strings(content),
+                    {"[project]", "[tool.mypy]"},
+                )
+                repo = self.tmp / f"repo-toml-unicode-sep-{index}"
+                repo.mkdir()
+                (repo / "pyproject.toml").write_text(content, encoding="utf-8")
+                with mock.patch.dict(sys.modules, {"tomllib": None}):
+                    self.assertEqual(set(self.verify._type_markers(repo)), {"mypy"})
+                with_conflict = content + "[tool.ty]\n"
+                conflict = self.tmp / f"repo-toml-unicode-conflict-{index}"
+                conflict.mkdir()
+                (conflict / "pyproject.toml").write_text(
+                    with_conflict, encoding="utf-8"
+                )
+                with mock.patch.dict(sys.modules, {"tomllib": None}):
+                    self.assertEqual(
+                        set(self.verify._type_markers(conflict)),
+                        {"mypy", "ty"},
+                    )
+
+    def test_type_marker_conflict_is_error(self) -> None:
+        repo = self.tmp / "repo-conflict"
+        repo.mkdir()
+        (repo / "pyproject.toml").write_text(
+            '[tool.mypy]\nstrict = true\n\n[tool.pyright]\ntypeCheckingMode = "strict"\n',
+            encoding="utf-8",
+        )
+        with self.assertRaises(self.verify.PolicyError) as ctx:
+            self.verify._resolve_type_plan(
+                self.make_args(), self.verify.Policy(), [], repo
+            )
+        text = str(ctx.exception)
+        self.assertIn("[tool.mypy]", text)
+        self.assertIn("[tool.pyright]", text)
+        self.assertIn("--type-checker", text)
+
+    def test_type_fallback_order_and_none_installed(self) -> None:
+        repo = self.tmp / "repo-fallback"
+        repo.mkdir()
+        verify = self.verify
+        with mock.patch.object(
+            verify, "_tool_path", side_effect=self.tool_paths({"pyrefly", "mypy"})
+        ):
+            plan = verify._resolve_type_plan(
+                self.make_args(), verify.Policy(), [], repo
+            )
+            self.assertEqual(plan.primary, "pyrefly")
+            self.assertIn("未声明，按可用性回退", plan.primary_source)
+        with mock.patch.object(
+            verify, "_tool_path", side_effect=self.tool_paths(set())
+        ):
+            plan = verify._resolve_type_plan(
+                self.make_args(), verify.Policy(), [], repo
+            )
+            self.assertEqual(plan.primary, "ty")
+            self.assertIn("四者均未安装", plan.primary_source)
+
+    def test_cross_check_duplicate_or_equals_primary_is_error(self) -> None:
+        repo = self.tmp / "repo-cross"
+        repo.mkdir()
+        verify = self.verify
+        with mock.patch.object(
+            verify,
+            "_tool_path",
+            side_effect=self.tool_paths({"ty", "pyrefly"}),
+        ):
+            with self.assertRaises(verify.PolicyError):
+                verify._resolve_type_plan(
+                    self.make_args(type_checker="ty", cross_check=["ty"]),
+                    verify.Policy(),
+                    [],
+                    repo,
+                )
+            with self.assertRaises(verify.PolicyError):
+                verify._resolve_type_plan(
+                    self.make_args(cross_check=["pyrefly", "pyrefly"]),
+                    verify.Policy(),
+                    [],
+                    repo,
+                )
+
+    def test_needed_tools_only_selected_type_tools(self) -> None:
+        verify = self.verify
+        needed = verify._needed_tools(
+            "L4", True, False, False, False, ("pyright", "ty")
+        )
+        self.assertEqual(needed, ["ruff", "pyright", "ty"])
+        self.assertNotIn("mypy", needed)
+        self.assertNotIn("pyrefly", needed)
+        self.assertEqual(
+            verify._needed_tools("L1", True, False, False, False, ("ty",)), ["ruff"]
+        )
+
+    def test_l4_mypy_strict_only_when_mypy_selected(self) -> None:
+        verify = self.verify
+        plan_mypy = verify.TypePlan(primary="mypy", primary_source="--type-checker")
+        checks = verify._build_type_checks(
+            "L4",
+            ["app.py"],
+            {"mypy": "mypy.exe"},
+            self.tmp,
+            False,
+            self.tmp,
+            False,
+            plan_mypy,
+        )
+        self.assertEqual(len(checks), 1)
+        self.assertIn("--strict", checks[0].argv)
+        checks = verify._build_type_checks(
+            "L2",
+            ["app.py"],
+            {"mypy": "mypy.exe"},
+            self.tmp,
+            False,
+            self.tmp,
+            False,
+            plan_mypy,
+        )
+        self.assertEqual(len(checks), 1)
+        self.assertNotIn("--strict", checks[0].argv)
+        plan_ty = verify.TypePlan(primary="ty", primary_source="--type-checker")
+        checks = verify._build_type_checks(
+            "L4",
+            ["app.py"],
+            {"ty": "ty.exe", "mypy": "mypy.exe"},
+            self.tmp,
+            False,
+            self.tmp,
+            False,
+            plan_ty,
+        )
+        self.assertEqual([check.tool for check in checks], ["ty"])
+        plan_cross = verify.TypePlan(
+            primary="ty",
+            primary_source="--type-checker",
+            cross=("pyrefly",),
+            cross_source="--cross-check",
+        )
+        checks = verify._build_type_checks(
+            "L2",
+            ["app.py"],
+            {"ty": "ty.exe", "pyrefly": "pyrefly.exe"},
+            self.tmp,
+            False,
+            self.tmp,
+            False,
+            plan_cross,
+        )
+        self.assertEqual([check.tool for check in checks], ["ty", "pyrefly"])
+
+    def test_policy_loads_and_normalizes_exemption(self) -> None:
+        policy = {
+            "type_checker": "pyright",
+            "cross_check": ["ty"],
+            "complexity": {
+                "mode": "report-only",
+                "new_limit": 9,
+                "legacy_limit": 14,
+                "reason": "实验",
+                "exemptions": [
+                    {"file": "./src/a.py", "function": "f", "reason": "集中分派"}
+                ],
+            },
+        }
+        path = self.tmp / ".change-linter.json"
+        path.write_text(json.dumps(policy), encoding="utf-8")
+        loaded_path, loaded = self.verify._load_policy(self.make_args(), self.tmp)
+        self.assertEqual(loaded_path, path)
+        self.assertEqual(loaded.type_checker, "pyright")
+        self.assertEqual(loaded.cross_check, ("ty",))
+        self.assertEqual(loaded.complexity_mode, "report-only")
+        self.assertEqual(
+            (loaded.complexity_new_limit, loaded.complexity_legacy_limit), (9, 14)
+        )
+        self.assertEqual(loaded.complexity_reason, "实验")
+        self.assertEqual(loaded.complexity_exemptions[0].file, "src/a.py")
+
+    def test_exemption_path_normalization_and_trailing_rules(self) -> None:
+        """豁免 file 统一规范化为 POSIX 形式；尾随斜杠 / . / .. 一律拒绝。"""
+        for raw, expected in (
+            ("./src/a.py", "src/a.py"),
+            ("a/./b.py", "a/b.py"),
+            ("a//b.py", "a/b.py"),
+            ("a\\\\b.py", "a/b.py"),
+        ):
+            self.assertEqual(self.verify._normalize_exemption_file(raw, "t"), expected)
+        for raw in ("a/b/", ".", "a/b/..", "a/../b.py", "../a.py", "/a.py"):
+            with self.subTest(raw=raw), self.assertRaises(self.verify.PolicyError):
+                self.verify._normalize_exemption_file(raw, "t")
+        path = self.tmp / "policy-canonical.json"
+        path.write_text(
+            json.dumps(
+                {
+                    "complexity": {
+                        "exemptions": [
+                            {"file": "a/./b.py", "function": "f", "reason": "规范化"}
+                        ]
+                    }
+                }
+            ),
+            encoding="utf-8",
+        )
+        _, loaded = self.verify._load_policy(self.make_args(config=str(path)), self.tmp)
+        self.assertEqual(loaded.complexity_exemptions[0].file, "a/b.py")
+
+    def test_invalid_policy_values_raise(self) -> None:
+        cases = {
+            "unknown top key": {"type_checke": "ty"},
+            "type_checker not candidate": {"type_checker": "ruff"},
+            "cross_check wrong type": {"cross_check": "ty"},
+            "cross_check duplicate": {"cross_check": ["ty", "ty"]},
+            "complexity wrong type": {"complexity": []},
+            "complexity unknown key": {"complexity": {"mode": "block", "extra": 1}},
+            "mode invalid": {"complexity": {"mode": "warn"}},
+            "new_limit zero": {"complexity": {"new_limit": 0}},
+            "legacy_limit bool": {"complexity": {"legacy_limit": True}},
+            "limits reversed": {
+                "complexity": {"new_limit": 13, "legacy_limit": 12, "reason": "x"}
+            },
+            "exemptions wrong type": {"complexity": {"exemptions": {}}},
+            "exemption missing reason": {
+                "complexity": {"exemptions": [{"file": "a.py", "function": "f"}]}
+            },
+            "exemption extra key": {
+                "complexity": {
+                    "exemptions": [
+                        {"file": "a.py", "function": "f", "reason": "r", "x": 1}
+                    ]
+                }
+            },
+            "exemption absolute path": {
+                "complexity": {
+                    "exemptions": [{"file": "/a.py", "function": "f", "reason": "r"}]
+                }
+            },
+            "exemption parent path": {
+                "complexity": {
+                    "exemptions": [{"file": "../a.py", "function": "f", "reason": "r"}]
+                }
+            },
+        }
+        for index, (label, payload) in enumerate(cases.items()):
+            with self.subTest(case=label):
+                path = self.tmp / f"policy-{index}.json"
+                path.write_text(json.dumps(payload), encoding="utf-8")
+                with self.assertRaises(self.verify.PolicyError):
+                    self.verify._load_policy(self.make_args(config=str(path)), self.tmp)
+
+    def test_relaxation_requires_nonempty_reason(self) -> None:
+        verify = self.verify
+        with self.assertRaises(verify.PolicyError):
+            verify._resolve_complexity_policy(
+                self.make_args(complexity_report_only=True), verify.Policy()
+            )
+        with self.assertRaises(verify.PolicyError):
+            verify._resolve_complexity_policy(
+                self.make_args(complexity_new_limit=9), verify.Policy()
+            )
+        with self.assertRaises(verify.PolicyError):
+            verify._resolve_complexity_policy(
+                self.make_args(complexity_legacy_limit=13, complexity_reason="   "),
+                verify.Policy(),
+            )
+        policy = verify._resolve_complexity_policy(
+            self.make_args(complexity_new_limit=9, complexity_reason="集中分派"),
+            verify.Policy(),
+        )
+        self.assertEqual(
+            (policy.new_limit, policy.legacy_limit, policy.mode, policy.reason),
+            (9, 12, "block", "集中分派"),
+        )
+        with self.assertRaises(verify.PolicyError):
+            verify._resolve_complexity_policy(
+                self.make_args(
+                    complexity_new_limit=13,
+                    complexity_legacy_limit=12,
+                    complexity_reason="x",
+                ),
+                verify.Policy(),
+            )
+
+    def test_cli_overrides_policy_complexity_fields(self) -> None:
+        verify = self.verify
+        base = verify.Policy(
+            path="p",
+            complexity_mode="report-only",
+            complexity_new_limit=10,
+            complexity_legacy_limit=18,
+            complexity_reason="放宽",
+        )
+        merged = verify._resolve_complexity_policy(self.make_args(), base)
+        self.assertEqual(
+            (merged.mode, merged.new_limit, merged.legacy_limit, merged.reason),
+            ("report-only", 10, 18, "放宽"),
+        )
+        merged = verify._resolve_complexity_policy(
+            self.make_args(complexity_block=True), base
+        )
+        self.assertEqual(merged.mode, "block")
+
+    def test_c901_finding_parses_function_name(self) -> None:
+        findings = self.verify._parse_complexity_findings(
+            "app.py:3:5: C901 `noisy` is too complex (11 > 8)\nFound 1 error.\n"
+        )
+        self.assertEqual(findings, [("app.py", 3, 11, "noisy")])
+
+    def test_classify_complexity_exemption_matches_exact_file_and_function(
+        self,
+    ) -> None:
+        verify = self.verify
+        repo = self.tmp / "repo-classify"
+        repo.mkdir()
+        exemption = verify.ComplexityExemption(
+            file="app.py",
+            function="legacy",
+            reason="理由",
+            abs_path=os.path.normcase(str((repo / "app.py").resolve())),
+        )
+        policy = verify.ComplexityPolicy(exemptions=(exemption,))
+        findings = [("app.py", 1, 13, "legacy"), ("other.py", 1, 13, "legacy")]
+        new_hits, legacy_hits, tolerated, exempted, missed = (
+            verify._classify_complexity(findings, {}, repo, policy)
+        )
+        self.assertEqual(exempted, [("app.py", 1, 13, "legacy", "理由")])
+        self.assertEqual(legacy_hits, [("other.py", 1, 13)])
+        self.assertEqual(new_hits, [])
+        self.assertEqual(tolerated, 0)
+        self.assertEqual(missed, ())
+
+
 ROLES_BUILDER = REPO_ROOT / "skills" / "role-factory" / "scripts" / "build_roles.py"
 
 
@@ -780,6 +1572,7 @@ class ValidateCliTest(CliTestCase):
             shutil.copytree(REPO_ROOT / name, root / name)
         shutil.copy(REPO_ROOT / "README.md", root / "README.md")
         shutil.copy(REPO_ROOT / "TEMPLATE-roles.md", root / "TEMPLATE-roles.md")
+        shutil.copy(REPO_ROOT / "TEMPLATE-AGENTS.md", root / "TEMPLATE-AGENTS.md")
         return root
 
     def rewrite_skill(self, root: Path, name: str, old: str, new: str) -> Path:
@@ -1194,6 +1987,168 @@ class ValidateCliTest(CliTestCase):
         self.assertIn("allowed-tools 疑似 YAML 块标量", out)
         self.assertNotIn("绕过长度校验", out)
         self.assertIn("按映射或清单写成单行", out)
+
+    def test_template_skill_name_is_error(self) -> None:
+        """TEMPLATE-AGENTS.md 必须自包含：出现活跃技能名即 ERROR。"""
+        root = self.copy_repo_inputs()
+        template = root / "TEMPLATE-AGENTS.md"
+        template.write_text(
+            template.read_text(encoding="utf-8") + "\n- 详见 yyyyy 的验收规则。\n",
+            encoding="utf-8",
+        )
+        code, out = self.run_cli(root / "scripts" / "validate.py", root, "--strict")
+        self.assertEqual(code, 1, out)
+        self.assertIn("TEMPLATE-AGENTS.md", out)
+        self.assertIn("活跃技能名 yyyyy", out)
+
+    def test_template_output_style_and_read_skill_are_errors(self) -> None:
+        """模板里回引已删除的 output-style 或复活「按需读 Skill」都要被拦。"""
+        root = self.copy_repo_inputs()
+        template = root / "TEMPLATE-AGENTS.md"
+        template.write_text(
+            template.read_text(encoding="utf-8")
+            + "\n- 输出风格见 references/output-style.md。\n- 重复流程按需读 Skill。\n",
+            encoding="utf-8",
+        )
+        code, out = self.run_cli(root / "scripts" / "validate.py", root)
+        self.assertEqual(code, 1, out)
+        self.assertIn("output-style", out)
+        self.assertIn("按需读 Skill", out)
+
+    def test_template_allowed_tool_names_and_internal_refs_pass(self) -> None:
+        """允许工具名 / 内部 § 自指 / AGENTS.md 对象 / skill(s) 字样，不能误杀。"""
+        root = self.copy_repo_inputs()
+        template = root / "TEMPLATE-AGENTS.md"
+        template.write_text(
+            template.read_text(encoding="utf-8")
+            + "\n- 经 npx skills add/update 或 install_local_skill 同步 ~/.agents/skills/**，"
+            "见 §4/§5；skill 与 skills 字样可用，AGENTS.md 是约定文件。\n",
+            encoding="utf-8",
+        )
+        code, out = self.run_cli(root / "scripts" / "validate.py", root, "--strict")
+        self.assertEqual(code, 0, out)
+
+    def test_agent_rule_reference_in_skill_is_error(self) -> None:
+        """活跃 SKILL 里出现 `AGENTS §N` 规则引用即 ERROR，并给出 file:line。"""
+        root = self.copy_repo_inputs()
+        target = root / "skills" / "ccccc" / "SKILL.md"
+        target.write_text(
+            target.read_text(encoding="utf-8") + "\n按 AGENTS §3 执行。\n",
+            encoding="utf-8",
+        )
+        code, out = self.run_cli(root / "scripts" / "validate.py", root)
+        self.assertEqual(code, 1, out)
+        self.assertIn("skills/ccccc/SKILL.md:", out)
+        self.assertIn("AGENTS 规则引用", out)
+
+    def test_template_agents_section_reference_is_error(self) -> None:
+        """`TEMPLATE-AGENTS.md … §N` 的规则引用同样要拦（flow / 角色 / TEST 都扫）。"""
+        root = self.copy_repo_inputs()
+        target = root / "skills" / "role-factory" / "references" / "flow.md"
+        target.write_text(
+            target.read_text(encoding="utf-8") + "\n以 TEMPLATE-AGENTS.md §4 为准。\n",
+            encoding="utf-8",
+        )
+        code, out = self.run_cli(root / "scripts" / "validate.py", root)
+        self.assertEqual(code, 1, out)
+        self.assertIn("TEMPLATE-AGENTS.md … §N", out)
+
+    def test_description_type_enumeration_and_delivery_pointer_pass(self) -> None:
+        """文档类型枚举与工作区 AGENTS.md 交付指针照旧放行，不扩大清理。"""
+        root = self.copy_repo_inputs()
+        target = root / "skills" / "ccccc" / "SKILL.md"
+        target.write_text(
+            target.read_text(encoding="utf-8")
+            + "\n完整规则见工作区 AGENTS.md；文档类型含 AGENTS.md / README.md。\n",
+            encoding="utf-8",
+        )
+        code, out = self.run_cli(root / "scripts" / "validate.py", root, "--strict")
+        self.assertEqual(code, 0, out)
+
+    def test_output_style_reference_in_active_skill_is_error(self) -> None:
+        """活跃 role / flow / TEST 不得回引 references/output-style。"""
+        root = self.copy_repo_inputs()
+        target = root / "skills" / "role-factory" / "references" / "roles" / "QA.md"
+        target.write_text(
+            target.read_text(encoding="utf-8") + "\n见 references/output-style.md。\n",
+            encoding="utf-8",
+        )
+        code, out = self.run_cli(root / "scripts" / "validate.py", root)
+        self.assertEqual(code, 1, out)
+        self.assertIn("output-style", out)
+
+    def test_readme_skill_count_mismatch_is_error(self) -> None:
+        """README「除本仓库 N 个技能外」的 N 必须等于磁盘技能数。"""
+        root = self.copy_repo_inputs()
+        readme = root / "README.md"
+        text = readme.read_text(encoding="utf-8")
+        self.assertIn("除本仓库 8 个技能外", text)
+        readme.write_text(
+            text.replace("除本仓库 8 个技能外", "除本仓库 7 个技能外"), encoding="utf-8"
+        )
+        code, out = self.run_cli(root / "scripts" / "validate.py", root)
+        self.assertEqual(code, 1, out)
+        self.assertIn("磁盘技能数 8 不一致", out)
+
+    def test_install_inventory_missing_name_is_error(self) -> None:
+        """install-toolchain references/skills.md 第 8 步清单漏掉活跃技能即 ERROR。"""
+        root = self.copy_repo_inputs()
+        target = root / "skills" / "install-toolchain" / "references" / "skills.md"
+        text = target.read_text(encoding="utf-8")
+        self.assertIn("`aaaaa`（外部专家咨询编排，仅手动）、", text)
+        target.write_text(
+            text.replace("`aaaaa`（外部专家咨询编排，仅手动）、", "", 1),
+            encoding="utf-8",
+        )
+        code, out = self.run_cli(root / "scripts" / "validate.py", root)
+        self.assertEqual(code, 1, out)
+        self.assertIn("漏了: aaaaa", out)
+        self.assertIn("不一致", out)
+
+    def test_install_inventory_extra_name_is_error(self) -> None:
+        """第 8 步清单多出磁盘上不存在的技能名也要报。"""
+        root = self.copy_repo_inputs()
+        target = root / "skills" / "install-toolchain" / "references" / "skills.md"
+        text = target.read_text(encoding="utf-8")
+        self.assertIn("`install-toolchain`（本安装流程，仅手动）", text)
+        target.write_text(
+            text.replace(
+                "`install-toolchain`（本安装流程，仅手动）",
+                "`install-toolchain`（本安装流程，仅手动）、`ghost`（不存在）",
+                1,
+            ),
+            encoding="utf-8",
+        )
+        code, out = self.run_cli(root / "scripts" / "validate.py", root)
+        self.assertEqual(code, 1, out)
+        self.assertIn("多出: ghost", out)
+
+    def test_install_inventory_wrong_declared_count_is_error(self) -> None:
+        """「含 N 个技能」的数字与名单 / 磁盘不一致即 ERROR。"""
+        root = self.copy_repo_inputs()
+        target = root / "skills" / "install-toolchain" / "references" / "skills.md"
+        text = target.read_text(encoding="utf-8")
+        self.assertIn("含 8 个技能：", text)
+        target.write_text(
+            text.replace("含 8 个技能：", "含 7 个技能：", 1), encoding="utf-8"
+        )
+        code, out = self.run_cli(root / "scripts" / "validate.py", root)
+        self.assertEqual(code, 1, out)
+        self.assertIn("含 7 个技能", out)
+
+    def test_install_inventory_missing_clause_is_error(self) -> None:
+        """第 8 步没有「含 N 个技能：…」句（或出现多句）即 ERROR。"""
+        root = self.copy_repo_inputs()
+        target = root / "skills" / "install-toolchain" / "references" / "skills.md"
+        text = target.read_text(encoding="utf-8")
+        new_text = re.sub(
+            r"含 8 个技能[：:][^。\n]+。", "含技能清单见仓库 README。", text, count=1
+        )
+        self.assertNotEqual(new_text, text)
+        target.write_text(new_text, encoding="utf-8")
+        code, out = self.run_cli(root / "scripts" / "validate.py", root)
+        self.assertEqual(code, 1, out)
+        self.assertIn("第 8 步需恰有一句", out)
 
 
 def main(argv: list[str] | None = None) -> int:

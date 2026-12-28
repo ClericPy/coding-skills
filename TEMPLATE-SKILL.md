@@ -2,6 +2,7 @@
 name: <skill-name>
 description: "<这个技能做什么、什么时候该用它>"
 # 仅允许用户手动调用时，打开下一行；需要被模型自动触发时，删除该行并在 description 里写清触发场景
+# disable-model-invocation 是 Claude Code 扩展字段；其它 harness 不保证识别，可能忽略后自动触发——有副作用的动作靠用户确认 / 权限 / 门禁，不靠该字段
 # disable-model-invocation: true
 metadata:
   version: "1.0.0"   # 随技能内容改动递增（X.Y.Z）
