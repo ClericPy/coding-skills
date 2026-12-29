@@ -32,7 +32,7 @@ uv run --package project-b --no-sync python -c "import component_b"
 uv run --package project-b --no-sync python -m project_b
 ```
 
-预期：tree 只显示 component-a、component-c（无 component-b / project-a）；正 import exit 0；`import component_b` 失败；入口输出 `component-a component-c`。
+预期：tree 根为 project-b，依赖为 component-a、component-c（无 component-b / project-a）；正 import exit 0；`import component_b` 失败；入口输出 `component-a component-c`。
 
 ## 普通 uv sync 的陷阱（不是隔离证据）
 

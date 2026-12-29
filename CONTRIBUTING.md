@@ -104,9 +104,11 @@ coding-skills/
 uv run --no-project scripts/validate.py            # 打印技能清单与问题
 uv run --no-project scripts/validate.py --strict   # warning 也视为失败
 uv run --no-project tests/test_verify.py           # 脚本行为回归
-uv run --no-project tests/test_uv_workspace_init.py # CBSD / uv workspace 脚手架与真实 uv 集成
+uv run --no-project --python 3.11 tests/test_uv_workspace_init.py # CBSD / uv workspace 脚手架与真实 uv 集成
 uv run --no-project tests/test_install.py          # 安装行为回归（离线自动跳过）
 ```
+
+`tests/test_uv_workspace_init.py` 测试门禁要求 Python ≥3.11，命令已固定 `--python 3.11`，与生成项目的 `requires-python`（≥3.11）一致。
 
 `tests/` 下的用例都在临时项目里跑真实 CLI，只断言输出与退出码，因此**改了脚本行为或安装约定就要同步更新用例**。测试不放进技能目录——技能目录会被 `npx skills add` 整包分发给用户；`TEST.md` 是人读的断言清单，不受此限（自检只拦可执行测试与缓存）。
 

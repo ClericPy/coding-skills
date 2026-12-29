@@ -12,6 +12,7 @@ import tomllib
 import unittest
 import zipfile
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parent.parent
 SCAFFOLD = ROOT / "skills" / "uv-workspace-init" / "scripts" / "scaffold.py"
@@ -384,7 +385,10 @@ class ScaffoldUnitTests(_TempCase):
     def test_invalid_target_and_args_are_rejected_without_writes(self):
         file_target = self.tmp / "existing-file"
         file_target.write_text("keep", encoding="utf-8")
+        blocked = self.tmp / "blocker"
+        blocked.write_text("keep-blocker", encoding="utf-8")
         missing_parent = self.tmp / "missing" / "target"
+        before = snapshot(self.tmp)
         cases = [
             (),
             ("--dry-run",),
@@ -392,7 +396,9 @@ class ScaffoldUnitTests(_TempCase):
             ("--target", ""),
             ("--target", str(self.tmp / "force"), "--force"),
             ("--target", str(missing_parent)),
+            ("--target", str(blocked / "child")),
             ("--target", str(file_target)),
+            ("--target", str(file_target), "--dry-run"),
             ("--target", str(Path(self.tmp).anchor)),
         ]
         for args in cases:
@@ -401,7 +407,10 @@ class ScaffoldUnitTests(_TempCase):
                 self.assertEqual(result.returncode, 2, result.stderr)
                 self.assertFalse((self.tmp / "unknown").exists())
                 self.assertFalse((self.tmp / "force").exists())
+        self.assertEqual(snapshot(self.tmp), before)
         self.assertEqual(file_target.read_text(encoding="utf-8"), "keep")
+        self.assertEqual(blocked.read_text(encoding="utf-8"), "keep-blocker")
+        self.assertFalse((blocked / "child").exists())
         self.assertFalse(missing_parent.exists())
         self.assertFalse((self.tmp / "missing").exists())
 
@@ -445,6 +454,60 @@ class ScaffoldUnitTests(_TempCase):
                     self.assertEqual(list(target.iterdir()), [])
                 else:
                     self.assertFalse(target.exists())
+
+        for existed in (True, False):
+            with self.subTest(cleanup_existed=existed):
+                target = self.tmp / f"cleanup-error-{existed}"
+                if existed:
+                    target.mkdir()
+                module = load_scaffold_module()
+                plan = module.build_plan()
+                first_relative = sorted(plan)[0]
+                blocked_file = target / first_relative
+                original_write = module._write_file
+                original_unlink = Path.unlink
+                calls = {"count": 0}
+
+                def failing_write(
+                    destination,
+                    content,
+                    created,
+                    state=calls,
+                    original_fn=original_write,
+                ):
+                    state["count"] += 1
+                    if state["count"] == 2:
+                        raise OSError("simulated write failure")
+                    original_fn(destination, content, created)
+
+                def failing_unlink(
+                    path,
+                    *args,
+                    state=blocked_file,
+                    original_fn=original_unlink,
+                    **kwargs,
+                ):
+                    if path == state:
+                        raise PermissionError("simulated cleanup failure")
+                    return original_fn(path, *args, **kwargs)
+
+                module._write_file = failing_write
+                stderr = io.StringIO()
+                with mock.patch.object(Path, "unlink", failing_unlink):
+                    with contextlib.redirect_stderr(stderr):
+                        rc = module.main(["--target", str(target)])
+                self.assertEqual(rc, 1)
+                message = stderr.getvalue()
+                self.assertIn("simulated write failure", message)
+                self.assertIn("cleanup errors:", message)
+                self.assertIn(f"{blocked_file}: simulated cleanup failure", message)
+                self.assertEqual(
+                    blocked_file.read_text(encoding="utf-8"), plan[first_relative]
+                )
+                self.assertEqual(
+                    [path.relative_to(target).as_posix() for path in target.rglob("*")],
+                    [first_relative.as_posix()],
+                )
 
     def test_script_is_stdlib_only_without_network_or_subprocess(self):
         tree = ast.parse(SCAFFOLD.read_text(encoding="utf-8"))
@@ -621,7 +684,7 @@ class RepoGuardTests(unittest.TestCase):
             encoding="utf-8"
         )
         self.assertIn("disable-model-invocation: true", skill)
-        self.assertIn('version: "1.1.0"', skill)
+        self.assertIn('version: "1.1.1"', skill)
         self.assertIn("/uv-workspace-init", skill)
         self.assertIn("Manual-only", skill)
         self.assertIn("**仅手动**", skill)

@@ -1,11 +1,11 @@
-状态：已定稿（v1.0.0：Leader 2026-12-29 评审通过、QA 终验 PASS；v1.1.0 追加修订见 §19，实现完成待 Leader 审核与 QA 终验）
+状态：已定稿（v1.0.0：Leader 2026-12-29 评审通过、QA 终验 PASS；v1.1.0 追加修订见 §19，Leader 2026-12-29 审核通过、独立 QA 终验 PASS（2026-12-29，0 Blocker / 0 Major / 0 Minor））
 
 # 新增 `uv-workspace-init`：CBSD 的纯 uv workspace 初始化技能
 
 - 日期：2026-12-29
 - 档位：B 档（新增技能、离线脚手架、回归 / 真实 uv 集成测试与仓库文档 / evals 集成）
 - 基线：`C:\ld\github\coding-skills-wt-4`，分支 `feat/task-4-uv-workspace-init`；v1.0.0 基于 `b77d751` 实现并已提交为 `354bac2`（不改写该提交）；v1.1.0 增量在 `354bac2` 之上未提交，保留 v1.0.0 全部成果；用户已拍板 **方案 A：纯 uv workspace 原生、每个成员独立 wheel**，不引入专用构件工具链、自定义构建钩子或旧方向内容。
-- 本轮状态：v1.1.0 追加修订（§19，R9/R10）实现完成（脚本 / 技能文档 / 测试 / 仓库集成已落盘），真实门禁结果见 §19；待 Leader 审核与 QA 终验；不 commit/push，不动主工作区。
+- 本轮状态：v1.1.0 追加修订（§19，R9/R10）实现完成（脚本 / 技能文档 / 测试 / 仓库集成已落盘），真实门禁结果见 §19；已通过 Leader 2026-12-29 审核与独立 QA 终验 PASS（2026-12-29，0 Blocker / 0 Major / 0 Minor）；不 commit/push，不动主工作区。
 - 关注点：主目标是 **CBSD（基于构件的软件开发）**，纯 uv workspace 只是实现手段；不是 uv 技巧教学。命名保留 `uv-workspace-init` 以表明纯 uv 实现，触发与价值表述以 CBSD / 基于构件的 Python monorepo / 构件化开发为主。
 
 ## 1 为什么
@@ -557,7 +557,7 @@ uv run --no-project "$SKILL_DIR/scripts/verify.py" --level L2 --security \
 - 未验证项保持 §15：联网解析 / 远端下载、macOS / Linux、CPython 3.11 / 3.12、更高 uv / `uv_build`、`uv publish` / 下游干净环境联合安装、sdist / 可复现签名；evals 未执行（只补静态条目）。
 - QA 终验（独立复核，2026-12-29）：**PASS，0 Blocker / 0 Major / 0 Minor（0 finding）**；关键实测：`tests/test_uv_workspace_init.py` 17 tests OK（skipped=0）、`tests/test_verify.py --force` 108 tests OK（skipped=2 慢测）、`scripts/validate.py --strict` 9 技能 0 error 0 warning、change-linter L2 + S 全通。QA 独立抽查真实 uv 临时环境的 wheel 内容 / 环境闭包通过；未验证范围见 §15 与本机 QA 终验记录（临时路径，不入库）。
 
-v1.1.0 追加修订（R9/R10）在本提交 `354bac2` 之上进行，不改写 v1.0.0 历史；实现 / 自测与待审状态见 §19。
+v1.1.0 追加修订（R9/R10）在本提交 `354bac2` 之上进行，不改写 v1.0.0 历史；实现 / 自测与验收状态见 §19。
 
 ## 19 v1.1.0 追加修订（Leader 2026-12-29，R9/R10）
 
@@ -600,11 +600,11 @@ v1.1.0 追加修订（R9/R10）在本提交 `354bac2` 之上进行，不改写 v
 
 - **输入**：用户追加要求（Leader 转 R9/R10）、`354bac2` 已审 v1.0.0、当前实现与实测命令、uv 0.11.3 / CPython 3.13.12 离线缓存。
 - **输出**：§19.5 白名单 15 个已跟踪文件修改（无新增 / 删除文件）；生成 target 下 17 文件；docs / AGENTS / README 可独立接手；门禁与字节检查输出、CHANGELOG、本 §19。
-- **判定**：R9 / R10 映射见 §10 末尾；`tests/test_uv_workspace_init.py` 18 tests 全过（真实 uv 集成不 skip）、`test_verify.py --force` 108 OK skipped=2 慢测、`validate.py --strict` 9 技能 0 error 0 warning 且 uv-workspace-init = 仅手动、change-linter L2 + S 全绿、`git diff --check` 与改动文件字节检查通过、工作区仅白名单且 HEAD 仍 `354bac2`；由 Leader 审 → QA 终验，DevOps 不自评。
+- **判定**：R9 / R10 映射见 §10 末尾；`tests/test_uv_workspace_init.py` 18 tests 全过（真实 uv 集成不 skip）、`test_verify.py --force` 108 OK skipped=2 慢测、`validate.py --strict` 9 技能 0 error 0 warning 且 uv-workspace-init = 仅手动、change-linter L2 + S 全绿、`git diff --check` 与改动文件字节检查通过、工作区仅白名单且 HEAD 仍 `354bac2`；已通过 Leader 2026-12-29 审核与独立 QA 终验 PASS（2026-12-29，0 Blocker / 0 Major / 0 Minor），DevOps 不自评。
 - **失败模式**：frontmatter / 文案残留自动触发正向表述 → 防漂移断言与 grep 检查；17 数字 / docs 模板漂移 → 单测精确集合 + 文本断言 + 真实 uv 集成；docs 与 README 口径分叉 → 两处同步写并由测试核对关键条款；旧方向禁用词 / 自定义钩子回流 → 生成物全文件扫描 + 配置断言；docs 过长或模板行超 120 字符 → 预算表与 ruff / change-linter；旧预算（scaffold ≤420、tests ≤560、总 ≤1,700）被突破 → 按 §19.5 调整并记录实际，不修改门禁阈值。
 - **回滚**：增量均为已跟踪文件修改，无数据迁移、无外部状态；需回滚时（取得授权后）按白名单路径 `git restore` 回 `354bac2`，不 rewrite / reset / force；`stash@{0}` 保留不 drop；测试临时生成物由 temp 清理；本轮不 commit / push。
-- **依赖与顺序**：文档契约 → 测试与脚本修改 → 真实 uv 集成 / 回归 → 仓库文档与 evals / install 清单同步 → Spec / 索引 / CHANGELOG → 最终门禁 → Leader 审核 → QA 终验 → PASS 后 ccccc 提交（不 push）；故 19.4 节以当前已落盘输出与待审状态记录。
-- **待决**：无设计待决；v1.1.0 待 Leader 审核并送 QA 终验（PASS 后才提交）；§15 未验证项（联网解析 / 非 Windows / 其它 Python / 更高 uv / publish / sdist / evals 未执行）仍适用，docs 在真实外部模型与已安装分发中的可读性未执行真实模型评测。
+- **依赖与顺序**：文档契约 → 测试与脚本修改 → 真实 uv 集成 / 回归 → 仓库文档与 evals / install 清单同步 → Spec / 索引 / CHANGELOG → 最终门禁 → Leader 审核 → QA 终验 → PASS 后 ccccc 提交（不 push）；故 19.4 节以当前已落盘输出与验收状态记录。
+- **待决**：无设计待决；v1.1.0 已通过 Leader 2026-12-29 审核与独立 QA 终验 PASS（2026-12-29，0 Blocker / 0 Major / 0 Minor）；§15 未验证项（联网解析 / 非 Windows / 其它 Python / 更高 uv / publish / sdist / evals 未执行）仍适用，docs 在真实外部模型与已安装分发中的可读性未执行真实模型评测。
 
 ### 19.5 v1.1.0 增量白名单、预算与实测
 
@@ -612,19 +612,19 @@ v1.1.0 追加修订（R9/R10）在本提交 `354bac2` 之上进行，不改写 v
 
 | 文件 | v1.1.0 上限 | 实测 |
 | --- | --- | --- |
-| `notes/designs/2026-12-29-uv-workspace-init.md` | ≤650 行（不计实现行预算） | 636 行 |
-| `skills/uv-workspace-init/SKILL.md` | ≤180 行、≤12,000 bytes | 83 行 / 9,356 bytes |
+| `notes/designs/2026-12-29-uv-workspace-init.md` | ≤650 行（不计实现行预算） | 643 行 |
+| `skills/uv-workspace-init/SKILL.md` | ≤180 行、≤12,000 bytes | 84 行 / 9,612 bytes（正文 77 行 / 8,825 bytes） |
 | `skills/uv-workspace-init/references/workspace-concepts.md` | ≤100 行 | 59 行 |
 | `skills/uv-workspace-init/references/verification.md` | ≤120 行 | 59 行 |
 | `skills/uv-workspace-init/references/boundaries.md` | ≤80 行 | 26 行 |
-| `skills/uv-workspace-init/scripts/scaffold.py` | ≤500 行 | 474 行 |
+| `skills/uv-workspace-init/scripts/scaffold.py` | ≤500 行 | 475 行 |
 | `skills/uv-workspace-init/TEST.md` | ≤60 行 | 35 行 |
-| `tests/test_uv_workspace_init.py` | ≤650 行 | 638 行 |
+| `tests/test_uv_workspace_init.py` | 原 ≤650 行；2026-12-30 用户批准终审修复 +51 行 → 701 行（F6 回归断言） | 701 行 |
 | `README.md` / `evals/README.md` / `evals/cases.md` | 白名单内必要同步（不新增文件） | 以最终 diff 为准 |
 | `skills/install-toolchain/references/skills.md` / `skills/install-toolchain/SKILL.md` | 白名单内必要同步（不新增文件） | 以最终 diff 为准 |
 | `notes/designs/README.md` / `CHANGELOG.md` | 白名单内必要同步（不新增文件） | 以最终 diff 为准 |
 
-预算汇总：references 合计 ≤300 行；SKILL+references+TEST+scaffold 合计 ≤900 行；新测试 ≤650 行；**非 Spec 增量总插入 ≤500 行**；Spec ≤650 行（不含实现预算）；不沿用 v1.0.0 的 ≤1,700 行总门槛。超过则先停下报告，不删 / 弱化测试或改阈值。
+预算汇总：references 合计 ≤300 行；SKILL+references+TEST+scaffold 合计 ≤900 行；新测试原 ≤650 行基线保留，**2026-12-30 用户批准终审修复新增 +51 行 → 701 行（F6 回归断言）**；**非 Spec 增量总插入 ≤500 行**；Spec ≤650 行（不含实现预算）；不沿用 v1.0.0 的 ≤1,700 行总门槛。超过则先停下报告，不删 / 弱化测试或改阈值。
 
 **实测结果**：
 
@@ -634,3 +634,10 @@ v1.1.0 追加修订（R9/R10）在本提交 `354bac2` 之上进行，不改写 v
 - change-linter → `后置校验 L2 + S`；`执行: ruff ✓ | ruff ✓ | complexity ✓ | ty ✓ | bandit ✓`；`verify: 全部通过 (L2 + S)`。
 - `git diff --check` 无输出（exit 0）；15 个改动文件字节检查 0 问题（UTF-8 无 BOM、LF、末尾换行、无尾随空白、无冲突标记）；`git status` 仅 15 文件白名单，无 staged / commit / push、无缓存 / `.venv` / `uv.lock` / `dist`；HEAD 仍 `354bac2`，`stash@{0}` 保留，主工作区未动。
 - QA v1.1.0 终验（独立复核，2026-12-29）：**PASS，0 Blocker / 0 Major / 0 Minor（0 finding）**；关键实测：`tests/test_uv_workspace_init.py` 18 tests OK（skipped=0）、`tests/test_verify.py --force` 108 tests OK（skipped=2 慢测）、`scripts/validate.py --strict` 9 技能 0 error 0 warning、change-linter L2 + S 全绿。QA 独立真实 uv 临时抽查 17 文件 / docs / AGENTS / README、sync / tree / import / 入口、普通 sync 反例、wheel 与 METADATA 均通过；未验证范围见 QA 终验记录（临时路径，不入库）。
+
+### 19.6 终审修复收尾记录（F1–F9，2026-12-30）
+
+- **修复摘要（未提交工作区）**：F1 README / CONTRIBUTING 固定测试命令 `--python 3.11` 并声明要求 Python ≥3.11；F2 仅 `uv-workspace-init` 硬规则补 P19 指令层级声明；F3 本 Spec 当前状态统一为 v1.1.0 Leader 审核 / 独立 QA 终验 PASS（`:636` 保留）；F4 `evals/cases.md` install-toolchain 9 处 1.8.0 → 1.8.2；F5 生成 README / docs 与 SKILL / verification 的 `uv tree --package project-b` 口径统一（根 project-b + 依赖 component-a、component-c）；F6 测试补父路径为文件、`--dry-run` 非法 target、清理错误注入（existed True/False），仍 18 tests；F7 CHANGELOG v1.1.0 行改全文 / 正文口径；F8 `uv-workspace-init` 1.1.0 → **1.1.1** 并同步 SKILL / TEST / evals 9 处 / 测试断言；F9 本节及 §19.5 实测 / 预算记录、CHANGELOG 未发布条目补齐。历史 v1.1.0 记录不改写。
+- **终态实测（2026-12-30）**：本 Spec `643` 行；`SKILL.md` 84 行 / 9,612 bytes（正文 77 行 / 8,825 bytes，仍在 ≤180 行 / ≤12,000 bytes 内）；`TEST.md` 35 行；references 59 / 59 / 26 行；`scaffold.py` 475 行；`tests/test_uv_workspace_init.py` 701 行（18 tests）；改动均留未提交工作区，未 commit / push。
+- **门禁（最终态实跑）**：`validate.py --strict` → 9 技能 0 error / 0 warning；`test_verify.py --force` → Ran 108 tests OK（skipped=2 慢测）；`test_uv_workspace_init.py` → Ran 18 tests OK（skipped=0，CPython 3.13.12；另 CPython 3.12.11 18 tests OK）；`git diff --check` 无输出；change-linter L2 + S → ruff / format / complexity / ty / bandit 全通。本机无 3.11 解释器，`--python 3.11` 未实跑（不记为通过）。
+- **QA 状态**：F1–F9 已修复并通过第 3 轮独立 QA 复验 PASS（2026-12-30，0 Blocker / 0 Major / 0 Minor）；不改 QA 报告。

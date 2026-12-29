@@ -61,7 +61,8 @@ uv run --package project-b --no-sync python -c "import component_b"
 uv run --package project-b --no-sync python -m project_b
 ```
 
-预期：tree 只显示 component-a、component-c；`import component_b` 失败；入口输出 `component-a component-c`。
+预期：tree 根为 project-b，依赖为 component-a、component-c（无 component-b / project-a）；\
+`import component_b` 失败；入口输出 `component-a component-c`。
 
 **不要用普通 `uv sync` 当隔离证据**：普通 `uv sync`（不带 `--package`）会安装全部 5 个成员，
 之后在 project-a 的运行环境里 `import component_c` 也会成功；
@@ -206,7 +207,7 @@ uv run --package project-b --no-sync python -c "import component_b"
 uv run --package project-b --no-sync python -m project_b
 ```
 
-预期：tree 只显示 component-a、component-c（无 component-b / project-a）；正 import exit 0；
+预期：tree 根为 project-b，依赖为 component-a、component-c（无 component-b / project-a）；正 import exit 0；
 `import component_b` 失败；入口输出 `component-a component-c`。
 
 **陷阱**：必须先执行 `uv sync --package project-a`，不能先普通 `uv sync`。普通 `uv sync`（不带 `--package`）
