@@ -101,11 +101,11 @@ npx skills update <技能名> -g -y
 ```bash
 uv run --no-project scripts/validate.py     # 结构、frontmatter、README 索引一致性
 uv run --no-project tests/test_verify.py    # change-linter 与自检脚本的回归用例
-uv run --no-project --python 3.11 tests/test_uv_workspace_init.py  # CBSD / uv workspace 脚手架与真实 uv 集成（离线优先）
+uv run --no-project --python 3.13 tests/test_uv_workspace_init.py  # CBSD / uv workspace 脚手架与真实 uv 集成（离线优先）
 uv run --no-project tests/test_install.py   # 安装行为回归（需 npx + 网络，离线自动跳过）
 ```
 
-`tests/test_uv_workspace_init.py` 测试门禁要求 Python ≥3.11，命令已固定 `--python 3.11`，与生成项目的 `requires-python`（≥3.11）一致。
+`tests/test_uv_workspace_init.py` 测试门禁要求 Python ≥3.13（兼容 3.14），命令已固定 `--python 3.13`，与生成项目的 `requires-python`（≥3.13）一致。
 
 新增技能时在技能表加一行，链接指向 `./skills/` 下该技能目录的 `SKILL.md`（写法见 CONTRIBUTING 第 4 步）——自检靠它核对索引。仓库变更按日记录在 [CHANGELOG.md](./CHANGELOG.md)。
 

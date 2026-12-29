@@ -25,7 +25,7 @@
 ```
 
 - 目录名必须与成员 `[project].name` 完全一致；`src` 下导入包名把连字符换成下划线。
-- 每个成员自带 `pyproject.toml`；版本起步 `0.1.0`，`requires-python = ">=3.11"`。
+- 每个成员自带 `pyproject.toml`；版本起步 `0.1.0`，`requires-python = ">=3.13"`。
 - 生成后的项目不依赖本技能安装：规范全文在项目内 `docs/uv-workspace-cbsd.md`（单一真源），`AGENTS.md` 要求修改前先读 docs 与 README，README 显眼链接 docs；新 AI / 协作者直接从仓库接手。
 - 根 `pyproject.toml` 是虚拟根，仅声明：
 

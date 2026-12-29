@@ -113,7 +113,7 @@ def probe_uv_offline():
         package = root / "packages" / "probe"
         (package / "src" / "probe").mkdir(parents=True)
         (package / "pyproject.toml").write_text(
-            '[project]\nname = "probe"\nversion = "0.1.0"\nrequires-python = ">=3.11"\n'
+            '[project]\nname = "probe"\nversion = "0.1.0"\nrequires-python = ">=3.13"\n'
             'dependencies = []\n\n[build-system]\nrequires = ["uv_build>=0.11.3,<0.12.0"]\n'
             'build-backend = "uv_build"\n',
             encoding="utf-8",
@@ -198,7 +198,7 @@ class ScaffoldUnitTests(_TempCase):
             config = read_toml(base / "pyproject.toml")
             self.assertEqual(config["project"]["name"], name)
             self.assertEqual(config["project"]["version"], "0.1.0")
-            self.assertEqual(config["project"]["requires-python"], ">=3.11")
+            self.assertEqual(config["project"]["requires-python"], ">=3.13")
             self.assertEqual(config["project"]["dependencies"], [])
             self.assertEqual(
                 config["build-system"],
@@ -224,7 +224,7 @@ class ScaffoldUnitTests(_TempCase):
             config = read_toml(target / "projects" / name / "pyproject.toml")
             self.assertEqual(config["project"]["name"], name)
             self.assertEqual(config["project"]["version"], "0.1.0")
-            self.assertEqual(config["project"]["requires-python"], ">=3.11")
+            self.assertEqual(config["project"]["requires-python"], ">=3.13")
             self.assertEqual(config["project"]["dependencies"], list(dependencies))
             self.assertEqual(
                 config["tool"]["uv"]["sources"],
@@ -684,7 +684,7 @@ class RepoGuardTests(unittest.TestCase):
             encoding="utf-8"
         )
         self.assertIn("disable-model-invocation: true", skill)
-        self.assertIn('version: "1.1.1"', skill)
+        self.assertIn('version: "1.1.2"', skill)
         self.assertIn("/uv-workspace-init", skill)
         self.assertIn("Manual-only", skill)
         self.assertIn("**仅手动**", skill)

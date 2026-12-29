@@ -148,7 +148,7 @@ CBSD_DOCS = """# uv workspace 中的 CBSD 规范
 
 - 成员目录名必须与 `[project].name` 完全一致；`src` 下导入包名把连字符换成下划线。
 - component 放 `components/<name>/`，项目交付组合放 `projects/<name>/`；每个成员自带 `pyproject.toml`。
-- 起步版本 `0.1.0`、`requires-python = ">=3.11"`；入口与 `__main__.py` 只在 project 的 `src` 中。
+- 起步版本 `0.1.0`、`requires-python = ">=3.13"`；入口与 `__main__.py` 只在 project 的 `src` 中。
 
 ## 3. 根规则、依赖与构建
 
@@ -246,7 +246,7 @@ uv build --package component-b --out-dir dist/component-b
 COMPONENT_PYPROJECT = """[project]
 name = "%(name)s"
 version = "0.1.0"
-requires-python = ">=3.11"
+requires-python = ">=3.13"
 dependencies = []
 
 [build-system]
@@ -293,7 +293,7 @@ def _project_pyproject(name: str, dependencies: tuple[str, ...]) -> str:
     return f'''[project]
 name = "{name}"
 version = "0.1.0"
-requires-python = ">=3.11"
+requires-python = ">=3.13"
 dependencies = [{deps}]
 
 [tool.uv.sources]

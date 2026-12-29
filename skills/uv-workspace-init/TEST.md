@@ -4,7 +4,7 @@
 
 ## 1. 触发范围
 
-SKILL 的 `description` / `何时使用` 是否以 CBSD（基于构件的 Python monorepo / 构件化开发）为主、纯 uv workspace 为实现；是否明确排除普通 FastAPI / CLI 单应用或单包初始化、已有项目迁移、安装工具链与联网构建；frontmatter 无 `license`、有 `disable-model-invocation: true`（仅手动，仅显式 `/uv-workspace-init`），version 为 1.1.1；不含自动加载正向表述。
+SKILL 的 `description` / `何时使用` 是否以 CBSD（基于构件的 Python monorepo / 构件化开发）为主、纯 uv workspace 为实现；是否明确排除普通 FastAPI / CLI 单应用或单包初始化、已有项目迁移、安装工具链与联网构建；frontmatter 无 `license`、有 `disable-model-invocation: true`（仅手动，仅显式 `/uv-workspace-init`），version 为 1.1.2；不含自动加载正向表述。
 
 ## 2. 先确认再计划
 

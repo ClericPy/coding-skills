@@ -3,7 +3,7 @@ name: uv-workspace-init
 description: "Initialize a CBSD (component-based software development) Python monorepo with a pure uv workspace: reusable component member packages, delivery projects that compose only the components they need, explicit workspace sources, shared root uv.lock, generated README/AGENTS/docs that make the repository self-explanatory, and pinned verification guidance. Manual-only: invoke only when the user explicitly types /uv-workspace-init; 仅在用户显式输入 /uv-workspace-init 时使用，用于从零初始化基于构件的 Python monorepo、CBSD 构件化项目或纯 uv workspace；不用于普通单应用 / 单包初始化、已有项目迁移、安装工具链或联网构建。"
 disable-model-invocation: true
 metadata:
-  version: "1.1.1"
+  version: "1.1.2"
 ---
 
 # 用 uv workspace 初始化 CBSD Python monorepo
