@@ -40,7 +40,7 @@ A personal coding-workflow skill collection for Claude Code and any tool that re
 | --- | --- | --- | --- |
 | [**aaaaa**](./skills/aaaaa/SKILL.md) | 外部专家咨询编排：把卡点、DevOps 与 QA 分歧、待澄清需求、待找资料、困难取舍整理成可直接发给外部专家模型的提示词，要求按「编号｜判定｜依据｜理由」作答，回流后按四类归档；低频，只在用户手动输入 `/aaaaa` 时用 | `/aaaaa` | 仅手动 |
 | [**ccccc**](./skills/ccccc/SKILL.md) | 按公司严格规范生成并创建 Git 提交：先取当前用户最近 5 次提交学格式、复用已有 ID 字段、描述 ≤200 字不换行、单次新增 ≤500 行、绝不 push；点名唤醒，DevOps 提交时按角色指令可直接调用 | `/ccccc` | 点名唤醒 |
-| [**ppppp**](./skills/ppppp/SKILL.md) | 提示词调制器：从 10 个启发式模板中选一个主模板，必要时少量互补、删去无关段或按真实目标融合，填入占位符；只输出调制后的提示词，不回答原问题 | `/ppppp` | 仅手动 |
+| [**ppppp**](./skills/ppppp/SKILL.md) | 提示词调制器：从 11 个启发式模板中选一个主模板，必要时少量互补、删去无关段或按真实目标融合，填入占位符；只输出调制后的提示词，不回答原问题 | `/ppppp` | 仅手动 |
 | [**yyyyy**](./skills/yyyyy/SKILL.md) | 验收进行中的变更（spec 变更或 openspec change；先判定对象，多个未归档 change 由用户指定）：文档代码对齐、测试全过、闸门检查，通过后只报告可归档（不自动改 / 删 / 归档文件）；归档另由有权限方执行。只做闸门，深审请点名 `[[code-review-expert]]` | `/yyyyy` | 点名唤醒 |
 | [**code-review-expert**](./skills/code-review-expert/SKILL.md) | 资深架构师级 Code Review 与文档审验：代码走七维度，提示词文档走文本与提示词判据；按可核查证据门禁只报有证据的确认问题（高风险疑点标待确认），分 Blocker/Major/Minor 三档，只给改法、不动手 | `/code-review-expert` | 点名唤醒 |
 | [**change-linter**](./skills/change-linter/SKILL.md) | 改动 Python / Shell 后判定并执行 L1–L4 分级后置校验：L2–L4 默认只跑单一主类型检查器（ty/pyrefly/pyright/mypy），第二工具只在 `--cross-check` 或策略声明时叠加；复杂度默认 8/12 阻断、可经策略或 CLI 配置（放宽须理由）；另可叠加源码安全扫描与依赖漏洞审计两个正交轴，并如实报告工具缺失导致的未校验缺口；仅在 `[[change-linter]]` 点名，或角色指令明确写了按 `[[change-linter]]` 加载时触发 | `/change-linter` | 点名唤醒 |

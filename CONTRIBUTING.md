@@ -80,7 +80,7 @@ coding-skills/
 
 - **`references/*.md`**：SKILL.md 只留流程与契约，把大段规则、清单、表格下沉到这里，并在 SKILL.md 里写明**何时读取**。SKILL.md 正文超过 500 行时自检会给出 warning。
   - **标注载荷时机**：引用要写清它在流程第几步用，别只写文件名——例如 `详细规则 → references/dimensions.md（流程第 2 步：逐维度审查）`。只给文件名会让模型一次性把全部 references 读完，第 3 层的意义就没了。
-  - 单个 reference 超过 300 行时，在里面自己加一节目录（例：`skills/code-review-expert/references/prompt-failure-modes.md`，401 行）。`skills/ppppp/references/templates.md` 只有 249 行、未到阈值，仅作目录写法参考。
+  - 单个 reference 超过 300 行时，在里面自己加一节目录（例：`skills/code-review-expert/references/prompt-failure-modes.md`，401 行）。`skills/ppppp/references/templates.md` 只有 269 行、未到阈值，仅作目录写法参考。
 - **`scripts/*.py`**：技能要执行的机械步骤（如发现改动文件、跑外部工具）。脚本不要写仓库，级别判定这类判断题留在 SKILL.md 里由模型完成。脚本自身的后置校验至少 L2。
   - **脚本默认黑盒**：SKILL.md 里必须写明「先跑 `--help`，默认不读源码；故障、异常、审计、安全疑点或改脚本自身时只按需读相关函数片段，不整份通读」。自带脚本常上千行（`change-linter` 的 `verify.py` 即上千行），整份读入只为跑一条命令是浪费；但维护 / 审计可按片段取证。
   - **调用写成 `uv run --no-project "$SKILL_DIR/scripts/x.py"`**（`SKILL_DIR="${ZCODE_SKILL_DIR:-${CLAUDE_SKILL_DIR}}"`，由 harness 展开自己的技能目录变量）。uv 自带 Python，所以一条命令跨全平台，**不要为不同系统各写一个启动器**，也不依赖系统上有没有 `python`。
