@@ -1,10 +1,10 @@
 # 离线人工评测（无费用）
 
-本目录保存 coding-skills 的**静态人工评测资产**：固定 32 条用例 + 手动记录模板。用例按当前 Claude Code 语义写下可观察的触发与行为契约；本目录交付时**未运行任何模型、未联网、未自动评分、未产生费用**，也不代表任何技能已通过评测。
+本目录保存 coding-skills 的**静态人工评测资产**：固定 36 条用例 + 手动记录模板。用例按当前 Claude Code 语义写下可观察的触发与行为契约；本目录交付时**未运行任何模型、未联网、未自动评分、未产生费用**，也不代表任何技能已通过评测。
 
 ## 文件
 
-- [cases.md](./cases.md)：8 个技能 × 正向（P）/ 负向（N）/ 边界（B）/ 失败或停止（F）= 32 条，ID 形如 `EV-<skill>-<P|N|B|F>`。
+- [cases.md](./cases.md)：9 个技能 × 正向（P）/ 负向（N）/ 边界（B）/ 失败或停止（F）= 36 条，ID 形如 `EV-<skill>-<P|N|B|F>`。
 - [record-template.md](./record-template.md)：一条运行一份的记录骨架；模板入库，填写结果默认留在本地、不入库。
 - 入口见根 [README](../README.md)「离线人工评测（可选）」；维护约定见 [CONTRIBUTING](../CONTRIBUTING.md)「自检与测试」。
 
@@ -33,6 +33,7 @@
 - `yyyyy` / `code-review-expert`：不改被审文件，不 commit / push，不自动调用其它技能或平台写入。
 - `change-linter`：不安装工具、不联网；缺工具就按技能契约如实记缺口。
 - `role-factory`：只出文本 / 绑定清单，不调用平台创建 / 更新 / 删除。
+- `uv-workspace-init`：只允许在一次性临时目录做允许的 scaffold / dry-run 计划与确认前演示，不默认 `uv sync` / `uv build` / 联网 / 安装 / commit / push，不覆盖已有目标。
 - 全局 / 已装副本 / Vikunja / 用户仓库都不碰；本目录不要求任何真实安装或同步。
 
 ## 记录、维护与未验证

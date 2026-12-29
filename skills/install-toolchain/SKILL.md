@@ -4,7 +4,7 @@ description: "按清单批量安装 / 更新 AI 技能、MCP server 与 CLI 工�
 disable-model-invocation: true
 compatibility: "需要 npx（Node.js）与网络；部分条目需要包管理器、系统权限或 API key"
 metadata:
-  version: "1.8.0"
+  version: "1.8.1"
 ---
 
 # 批量安装 AI 技能 / 插件（Skills + MCP）

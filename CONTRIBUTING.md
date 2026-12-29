@@ -18,6 +18,7 @@ coding-skills/
 ├── scripts/validate.py         仓库自检
 ├── tests/                      回归测试（不随技能分发）
 │   ├── test_verify.py          脚本行为
+│   ├── test_uv_workspace_init.py CBSD / uv workspace 脚手架与集成
 │   └── test_install.py         安装行为（需 npx + 网络）
 ├── evals/                      离线人工评测用例与手动记录模板（人工执行，不随技能分发）
 └── README.md                   技能索引（必须与磁盘一致）
@@ -103,6 +104,7 @@ coding-skills/
 uv run --no-project scripts/validate.py            # 打印技能清单与问题
 uv run --no-project scripts/validate.py --strict   # warning 也视为失败
 uv run --no-project tests/test_verify.py           # 脚本行为回归
+uv run --no-project tests/test_uv_workspace_init.py # CBSD / uv workspace 脚手架与真实 uv 集成
 uv run --no-project tests/test_install.py          # 安装行为回归（离线自动跳过）
 ```
 

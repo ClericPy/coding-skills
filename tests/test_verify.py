@@ -2111,13 +2111,13 @@ class ValidateCliTest(CliTestCase):
         root = self.copy_repo_inputs()
         readme = root / "README.md"
         text = readme.read_text(encoding="utf-8")
-        self.assertIn("除本仓库 8 个技能外", text)
+        self.assertIn("除本仓库 9 个技能外", text)
         readme.write_text(
-            text.replace("除本仓库 8 个技能外", "除本仓库 7 个技能外"), encoding="utf-8"
+            text.replace("除本仓库 9 个技能外", "除本仓库 8 个技能外"), encoding="utf-8"
         )
         code, out = self.run_cli(root / "scripts" / "validate.py", root)
         self.assertEqual(code, 1, out)
-        self.assertIn("磁盘技能数 8 不一致", out)
+        self.assertIn("磁盘技能数 9 不一致", out)
 
     def test_install_inventory_missing_name_is_error(self) -> None:
         """install-toolchain references/skills.md 第 8 步清单漏掉活跃技能即 ERROR。"""
@@ -2157,13 +2157,13 @@ class ValidateCliTest(CliTestCase):
         root = self.copy_repo_inputs()
         target = root / "skills" / "install-toolchain" / "references" / "skills.md"
         text = target.read_text(encoding="utf-8")
-        self.assertIn("含 8 个技能：", text)
+        self.assertIn("含 9 个技能：", text)
         target.write_text(
-            text.replace("含 8 个技能：", "含 7 个技能：", 1), encoding="utf-8"
+            text.replace("含 9 个技能：", "含 8 个技能：", 1), encoding="utf-8"
         )
         code, out = self.run_cli(root / "scripts" / "validate.py", root)
         self.assertEqual(code, 1, out)
-        self.assertIn("含 7 个技能", out)
+        self.assertIn("含 8 个技能", out)
 
     def test_install_inventory_missing_clause_is_error(self) -> None:
         """第 8 步没有「含 N 个技能：…」句（或出现多句）即 ERROR。"""
@@ -2171,7 +2171,7 @@ class ValidateCliTest(CliTestCase):
         target = root / "skills" / "install-toolchain" / "references" / "skills.md"
         text = target.read_text(encoding="utf-8")
         new_text = re.sub(
-            r"含 8 个技能[：:][^。\n]+。", "含技能清单见仓库 README。", text, count=1
+            r"含 9 个技能[：:][^。\n]+。", "含技能清单见仓库 README。", text, count=1
         )
         self.assertNotEqual(new_text, text)
         target.write_text(new_text, encoding="utf-8")

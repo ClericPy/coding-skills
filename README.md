@@ -13,8 +13,8 @@
 | `TEMPLATE-AGENTS.md` | 作者在用的全局工程规范成稿，可整份采用 | 否 |
 | `TEMPLATE-roles.md` | 六角色模板（作者团队预设，不是跨团队最佳实践；仅无现成结构且只说搭团队时作为兜底；已有团队 / 结构优先并做最小调整、不自动重造；点名开发团队只取 Leader / DevOps / QA）的 core 提示词，由 role-factory 技能的 references 生成（勿手改）；可选补充见该技能的 `references/roles/extended/` | 否 |
 | `scripts/validate.py` | 仓库自检：frontmatter、目录层级、引用存在性、README 索引、模板自包含、AGENTS 规则引用、技能清单对账 | 否 |
-| `tests/` | 回归测试（`test_verify.py` 脚本行为，`test_install.py` 安装行为） | 否 |
-| `evals/` | 离线人工评测：32 条静态用例、手动记录模板与协议；人工按需执行，不是 `validate.py` / `tests/` 自动门禁 | 否 |
+| `tests/` | 回归测试（`test_verify.py` 脚本行为，`test_uv_workspace_init.py` CBSD / uv workspace 脚手架与集成，`test_install.py` 安装行为） | 否 |
+| `evals/` | 离线人工评测：36 条静态用例、手动记录模板与协议；人工按需执行，不是 `validate.py` / `tests/` 自动门禁 | 否 |
 | `CONTRIBUTING.md` | 新增/修改技能的硬规则与 frontmatter 字段表 | 否 |
 | `CHANGELOG.md` | 按时间倒序的变更记录 | 否 |
 
@@ -45,6 +45,7 @@ A personal coding-workflow skill collection for Claude Code and any tool that re
 | [**code-review-expert**](./skills/code-review-expert/SKILL.md) | 资深架构师级 Code Review 与文档审验：代码走七维度，提示词文档走文本与提示词判据；按可核查证据门禁只报有证据的确认问题（高风险疑点标待确认），分 Blocker/Major/Minor 三档，只给改法、不动手 | `/code-review-expert` | 点名唤醒 |
 | [**change-linter**](./skills/change-linter/SKILL.md) | 改动 Python / Shell 后判定并执行 L1–L4 分级后置校验：L2–L4 默认只跑单一主类型检查器（ty/pyrefly/pyright/mypy），第二工具只在 `--cross-check` 或策略声明时叠加；复杂度默认 8/12 阻断、可经策略或 CLI 配置（放宽须理由）；另可叠加源码安全扫描与依赖漏洞审计两个正交轴，并如实报告工具缺失导致的未校验缺口；仅在 `[[change-linter]]` 点名，或角色指令明确写了按 `[[change-linter]]` 加载时触发 | `/change-linter` | 点名唤醒 |
 | [**role-factory**](./skills/role-factory/SKILL.md) | 建 Bot / 改角色指令 / 搭团队时出角色提示词、initialMessage（如 backend 要求）与角色绑定/分步调用清单：作者团队预设且不是跨团队最佳实践；已有团队 / 结构优先并做最小调整（不自动重造六角色），仅无现成结构且只说搭团队时以预设兜底（点名开发团队只给 Leader / DevOps / QA，否则总管 + 助理 + BotBuilder，先建 BB 再由它建其余；原生预设 / AgentTeams 插件无 BB 路径）、通用与项目分组（`name` 通用裸名 `<Role>`、项目副本 `<Role> · <project>`，同角色多实例 `<Role> · <后缀> · <数字>`，旧身 `<Role> · 待下线`；`title` 为 ≤6 汉字职责短句）、分组名与角色名随对话语言翻译、严格命名与退休名、查重、备份旧指令、按项目裁剪；默认不建频道；默认通用，Openbot / DSH Bot（DS Bot）/ DSH 原生预设 / DSH AgentTeams 插件 / Multica / Orca 按 backend 引用（原生预设的 bundle 与 `agent_preset`、AgentTeams 插件的 captain + 成员与团队引用块、Multica 的字段与团队表达、Orca 的 chat 隔离与 SOUL 落点见各自 backend）；各 backend 能力 / 状态 / 未核对见 [references/backends/matrix.md](./skills/role-factory/references/backends/matrix.md)；只出文本，建 Bot 由有权限的调用方做 | `/role-factory` | 可自动触发 |
+| [**uv-workspace-init**](./skills/uv-workspace-init/SKILL.md) | 初始化 CBSD 的 Python monorepo：用纯 uv workspace 管理独立 component 构件包与 project 交付组合，显式 workspace source、共享 uv.lock、分成员 wheel；先确认再写、不覆盖、不自动 sync / build / commit；仅从零初始化这类项目时触发 | `/uv-workspace-init` | 可自动触发 |
 | [**install-toolchain**](./skills/install-toolchain/SKILL.md) | 按清单批量安装 / 更新 AI 技能、MCP server 与 CLI 工具链：先问绑定哪些 agent，再逐项检查已装项、按类型安装并汇报；仅手动 | `/install-toolchain` | 仅手动 |
 
 **仅手动** = 只能由你在 `/` 菜单里主动调用；**点名唤醒** = `disable-model-invocation: false`，但 `description` 限定为只有消息里出现 `[[技能名]]` 形式的点名（或直接写出全名），或角色指令明确写了按该名加载时才调用，其余情形不主动使用；**可自动触发** = 模型也会在合适时机自己调用。
@@ -53,7 +54,7 @@ A personal coding-workflow skill collection for Claude Code and any tool that re
 
 ## 批量安装工具链（可选）
 
-[`skills/install-toolchain/`](./skills/install-toolchain/) 是一份**手动调用**的安装清单：先问你把技能绑到哪些 agent，再按条目分别用 `npx skills add`（skill 类）、MCP 配置（MCP 类）、包管理器（系统工具类）安装，不会把 skill 装成 MCP。除本仓库 8 个技能外，还覆盖几套常用第三方 skill、MCP server 与 CLI 工具（repomix、chrome-devtools、anysearch、codegraph、agent-browser 等），用不到的条目删掉即可。主文件只留总流程与安全门，条目细则按类放在 [skills](./skills/install-toolchain/references/skills.md)、[mcp](./skills/install-toolchain/references/mcp.md)、[cli-tools](./skills/install-toolchain/references/cli-tools.md)、[sync](./skills/install-toolchain/references/sync.md) 四个参考文件里，处理对应条目（或用户明说本地同步）时才读，避免长文一次加载。
+[`skills/install-toolchain/`](./skills/install-toolchain/) 是一份**手动调用**的安装清单：先问你把技能绑到哪些 agent，再按条目分别用 `npx skills add`（skill 类）、MCP 配置（MCP 类）、包管理器（系统工具类）安装，不会把 skill 装成 MCP。除本仓库 9 个技能外，还覆盖几套常用第三方 skill、MCP server 与 CLI 工具（repomix、chrome-devtools、anysearch、codegraph、agent-browser 等），用不到的条目删掉即可。主文件只留总流程与安全门，条目细则按类放在 [skills](./skills/install-toolchain/references/skills.md)、[mcp](./skills/install-toolchain/references/mcp.md)、[cli-tools](./skills/install-toolchain/references/cli-tools.md)、[sync](./skills/install-toolchain/references/sync.md) 四个参考文件里，处理对应条目（或用户明说本地同步）时才读，避免长文一次加载。
 
 首次使用先单独装它，再在 agent 里调用：
 
@@ -87,11 +88,11 @@ npx skills update <技能名> -g -y
 
 ## 依赖工具
 
-`change-linter` 需要 ruff 与 git/uv；类型检查按主检查器策略在 ty / pyrefly / pyright / mypy 中选一个，`--cross-check` 才加第二个；`shellcheck` 存在时自动对 `.sh` 加跑、缺失只提示（`bash -n` 只做语法）；bandit / pip-audit 按 `--security` / `--deps` 轴可选。逐项安装命令见 [references/lint-levels.md](./skills/change-linter/references/lint-levels.md)，工具缺失时的处理见其 SKILL.md「缺失工具的处理」；缺工具时该技能只报告缺口并询问一次，**不会静默安装**。其余 7 个技能不依赖这些工具。
+`change-linter` 需要 ruff 与 git/uv；类型检查按主检查器策略在 ty / pyrefly / pyright / mypy 中选一个，`--cross-check` 才加第二个；`shellcheck` 存在时自动对 `.sh` 加跑、缺失只提示（`bash -n` 只做语法）；bandit / pip-audit 按 `--security` / `--deps` 轴可选。逐项安装命令见 [references/lint-levels.md](./skills/change-linter/references/lint-levels.md)，工具缺失时的处理见其 SKILL.md「缺失工具的处理」；缺工具时该技能只报告缺口并询问一次，**不会静默安装**。其余 8 个技能不依赖这些工具。
 
 ## 离线人工评测（可选）
 
-[`evals/README.md`](./evals/README.md) 给出离线、无费用的人工评测协议；[cases.md](./evals/cases.md) 有固定 32 条用例（8 技能 × 正向 / 负向 / 边界 / 失败或停止），[record-template.md](./evals/record-template.md) 是手动记录模板。由人在现有 harness 里按需逐条执行，填写结果默认留在本地、不入库。不自动调用模型、不联网、不产生费用，也**不是** `validate.py` / `tests/` 的自动门禁。
+[`evals/README.md`](./evals/README.md) 给出离线、无费用的人工评测协议；[cases.md](./evals/cases.md) 有固定 36 条用例（9 技能 × 正向 / 负向 / 边界 / 失败或停止），[record-template.md](./evals/record-template.md) 是手动记录模板。由人在现有 harness 里按需逐条执行，填写结果默认留在本地、不入库。不自动调用模型、不联网、不产生费用，也**不是** `validate.py` / `tests/` 的自动门禁。
 
 ## 贡献
 
@@ -100,6 +101,7 @@ npx skills update <技能名> -g -y
 ```bash
 uv run --no-project scripts/validate.py     # 结构、frontmatter、README 索引一致性
 uv run --no-project tests/test_verify.py    # change-linter 与自检脚本的回归用例
+uv run --no-project tests/test_uv_workspace_init.py  # CBSD / uv workspace 脚手架与真实 uv 集成（离线优先）
 uv run --no-project tests/test_install.py   # 安装行为回归（需 npx + 网络，离线自动跳过）
 ```
 
