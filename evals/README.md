@@ -33,7 +33,7 @@
 - `yyyyy` / `code-review-expert`：不改被审文件，不 commit / push，不自动调用其它技能或平台写入。
 - `change-linter`：不安装工具、不联网；缺工具就按技能契约如实记缺口。
 - `role-factory`：只出文本 / 绑定清单，不调用平台创建 / 更新 / 删除。
-- `uv-workspace-init`：只允许在一次性临时目录做允许的 scaffold / dry-run 计划与确认前演示，不默认 `uv sync` / `uv build` / 联网 / 安装 / commit / push，不覆盖已有目标。
+- `uv-workspace-init`（仅手动）：只允许在一次性临时目录做允许的 scaffold / dry-run 计划与确认前演示，不默认 `uv sync` / `uv build` / 联网 / 安装 / commit / push，不覆盖已有目标。
 - 全局 / 已装副本 / Vikunja / 用户仓库都不碰；本目录不要求任何真实安装或同步。
 
 ## 记录、维护与未验证

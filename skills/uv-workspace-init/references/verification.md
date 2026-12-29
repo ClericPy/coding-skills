@@ -2,6 +2,8 @@
 
 在用户问怎么验证、准备真实运行 uv、检查依赖闭包、理解 wheel 内容或交付集合时读本文件。
 
+以下口径同步写入生成项目内的 `docs/uv-workspace-cbsd.md`（项目内规范单一真源）、`README.md` 与本 `TEST.md`；无需安装本技能即可按 docs 接手。
+
 ## 前提与次序
 
 所有命令从生成的 target 根执行；真实运行可能需要网络 / 已安装的 uv / 可用的 Python 与 `uv_build`。脚手架不运行这些命令。**必须先按包 sync，不能用普通 `uv sync` 作为隔离证据**：普通 `uv sync` 会安装全部 5 个成员，而 Python 的共享 `.venv` 不会在语言层面阻止跨成员 import。

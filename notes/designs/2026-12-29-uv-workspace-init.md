@@ -1,11 +1,11 @@
-状态：已定稿（Leader 2026-12-29 评审通过；含 §17 三项决定；实现前同步基线至 b77d751）
+状态：已定稿（v1.0.0：Leader 2026-12-29 评审通过、QA 终验 PASS；v1.1.0 追加修订见 §19，实现完成待 Leader 审核与 QA 终验）
 
 # 新增 `uv-workspace-init`：CBSD 的纯 uv workspace 初始化技能
 
 - 日期：2026-12-29
 - 档位：B 档（新增技能、离线脚手架、回归 / 真实 uv 集成测试与仓库文档 / evals 集成）
-- 基线：`C:\ld\github\coding-skills-wt-4`，分支 `feat/task-4-uv-workspace-init`，HEAD `b77d751`（已按 §17 用 `git merge --ff-only master` 快进，保留 Task #7 / Task #2 内容）；用户已拍板 **方案 A：纯 uv workspace 原生、每个成员独立 wheel**，不引入专用构件工具链、自定义构建钩子或旧方向内容。
-- 本轮状态：实现完成（脚本 / 技能文档 / 测试 / 仓库集成已落盘），真实门禁结果见 §18；待 Leader 审核与 QA 终验；不 commit/push。
+- 基线：`C:\ld\github\coding-skills-wt-4`，分支 `feat/task-4-uv-workspace-init`；v1.0.0 基于 `b77d751` 实现并已提交为 `354bac2`（不改写该提交）；v1.1.0 增量在 `354bac2` 之上未提交，保留 v1.0.0 全部成果；用户已拍板 **方案 A：纯 uv workspace 原生、每个成员独立 wheel**，不引入专用构件工具链、自定义构建钩子或旧方向内容。
+- 本轮状态：v1.1.0 追加修订（§19，R9/R10）实现完成（脚本 / 技能文档 / 测试 / 仓库集成已落盘），真实门禁结果见 §19；待 Leader 审核与 QA 终验；不 commit/push，不动主工作区。
 - 关注点：主目标是 **CBSD（基于构件的软件开发）**，纯 uv workspace 只是实现手段；不是 uv 技巧教学。命名保留 `uv-workspace-init` 以表明纯 uv 实现，触发与价值表述以 CBSD / 基于构件的 Python monorepo / 构件化开发为主。
 
 ## 1 为什么
@@ -99,28 +99,31 @@
 
 ### 6.1 名称、frontmatter 与触发
 
-新增平铺 `skills/uv-workspace-init/SKILL.md`，name 与目录一致，version `1.0.0`，不写 `license`、不写 `disable-model-invocation`（可自动触发）。建议 frontmatter（description 单行双引号、≤1024 字符）：
+新增平铺 `skills/uv-workspace-init/SKILL.md`，name 与目录一致；v1.1.0 起 version `1.1.0`，不写 `license`，写 `disable-model-invocation: true`（**仅手动**，只在用户显式输入 `/uv-workspace-init` 时加载 / 执行）；description 与正文明确 manual-only，不出现自动加载正向表述。frontmatter（description 单行双引号、≤1024 字符）：
 
 ```yaml
 ---
 name: uv-workspace-init
-description: "Initialize a CBSD (component-based software development) Python monorepo with a pure uv workspace: create reusable component member packages with their own pyproject and src layout, delivery projects that compose only the components they need, explicit workspace sources, a shared root uv.lock, and pinned verification guidance. Use when the user asks to scaffold a component-based Python monorepo, CBSD project, or a pure uv workspace with reusable components and projects; 用户要求从零初始化基于构件的 Python monorepo、CBSD 构件化项目、生成 components / projects 两层骨架或纯 uv workspace 时使用。不用于普通单应用 / 单包项目初始化、已有项目迁移、安装工具链或联网构建。"
+description: "Initialize a CBSD (component-based software development) Python monorepo with a pure uv workspace: reusable component member packages, delivery projects that compose only the components they need, explicit workspace sources, shared root uv.lock, generated README/AGENTS/docs that make the repository self-explanatory, and pinned verification guidance. Manual-only: invoke only when the user explicitly types /uv-workspace-init; 仅在用户显式输入 /uv-workspace-init 时使用，用于从零初始化基于构件的 Python monorepo、CBSD 构件化项目或纯 uv workspace；不用于普通单应用 / 单包初始化、已有项目迁移、安装工具链或联网构建。"
+disable-model-invocation: true
 metadata:
-  version: "1.0.0"
+  version: "1.1.0"
 ---
 ```
 
-触发场景必须以 CBSD / 基于构件的 Python monorepo / 构件化开发为主，uv workspace 为实现：
+触发方式为 **仅手动**：自然语言初始化请求不会自动加载，description 只声明用户显式输入 `/uv-workspace-init` 时使用。显式调用后的适用场景以 CBSD / 基于构件的 Python monorepo / 构件化开发为主，uv workspace 为实现：
 
 - “初始化一个基于构件的 Python monorepo / CBSD 项目 / 构件化开发项目，用纯 uv workspace”；
 - “创建 components 作为独立可复用构件、projects 只组合需要的构件”；
 - “初始化纯 uv workspace，有可复用的 component 包和交付 project”。
 
-不触发：普通 FastAPI / CLI 单应用或单包初始化（未表达 CBSD / 构件 / uv workspace）；已有项目迁移 / 增量改依赖；安装工具链；单纯问 uv 用法或要求联网构建。README 技能表行的调用方式只写“可自动触发”，与 frontmatter 一致。
+自然语言初始化请求不带 `/uv-workspace-init` 不自动加载，可按普通回应处理或建议改用显式 slash。仍不用于：普通 FastAPI / CLI 单应用或单包初始化（未表达 CBSD / 构件 / uv workspace）；已有项目迁移 / 增量改依赖；安装工具链；单纯问 uv 用法或要求联网构建。README 技能表行的调用方式只写“仅手动”，与 frontmatter 一致。
 
 ### 6.2 SKILL.md 标题与流程
 
 SKILL 正文目标 ≤180 行、≤12,000 bytes（远低于仓 500 行 / 24,000 bytes warning 线）。标题固定如下，后续 evals 锚点必须引用这些实际标题：
+
+**仅手动**：正文开头明确只在用户显式输入 `/uv-workspace-init` 时加载与执行，自然语言初始化请求不自动触发；frontmatter 使用 `disable-model-invocation: true`。
 
 - `# 用 uv workspace 初始化 CBSD Python monorepo`
 - `## 何时使用`
@@ -136,9 +139,9 @@ SKILL 正文目标 ≤180 行、≤12,000 bytes（远低于仓 500 行 / 24,000 
 
 1. **确认目标与 starter**：若用户未给 target，先问清；向用户说明 starter 固定为 3 个构件（component-a/b/c）+ 2 个项目（project-a 组合 a+b，project-b 组合 a+c），是 CBSD 结构而非单应用模板。已给 target 也要复述确认。
 2. **只读检查目标**：target 不存在或为空目录才继续；已有文件 / 非空目录立即停手，请用户换目标，绝不清理 / 覆盖；不要创建父目录。
-3. **先看 `--help` 再 `--dry-run`**：脚本默认黑盒，先运行 `--help`（不要整份读源码；只有跑不动或异常不可理解时按片段定位）；用 `--dry-run` 生成 15 文件计划并展示给用户；**等待用户明确确认**后才允许实际写入；未确认不去掉 `--dry-run`。
+3. **先看 `--help` 再 `--dry-run`**：脚本默认黑盒，先运行 `--help`（不要整份读源码；只有跑不动或异常不可理解时按片段定位）；用 `--dry-run` 生成 17 文件计划（含 `AGENTS.md` 与 `docs/uv-workspace-cbsd.md`）并展示给用户；**等待用户明确确认**后才允许实际写入；未确认不去掉 `--dry-run`。
 4. **确认后执行**：用 `SKILL_DIR="${ZCODE_SKILL_DIR:-${CLAUDE_SKILL_DIR}}"` 和 `uv run --no-project "$SKILL_DIR/scripts/scaffold.py" ...` 调用（禁止 `python scripts/scaffold.py` 相对路径）；`uv` 不可用才回退系统解释器。只生成文件，不自动跑 uv 命令。
-5. **收尾汇报**：报告实际写入的 15 个文件、target 与退出结果，说明未联网 / 未安装依赖 / 未运行 `uv sync` 或 `uv build` / 未 commit 或 push；把生成的 README 与正确验证口径交给用户，明确这些命令由用户自行决定且可能需要网络 / 下载。没有用户另行授权不得执行。
+5. **收尾汇报**：报告实际写入的 17 个文件、target 与退出结果，说明未联网 / 未安装依赖 / 未运行 `uv sync` 或 `uv build` / 未 commit 或 push；把生成的 `README.md`、`AGENTS.md` 与 `docs/uv-workspace-cbsd.md` 交给用户，说明项目内规范以 docs 为单一真源、AGENTS 要求先读 docs 与 README，不装技能也可接手；明确这些 uv 命令由用户自行决定且可能需要网络 / 下载。没有用户另行授权不得执行。
 6. **异常**：脚本拒绝、非零退出或写入失败清理时报错并按 `references/boundaries.md` 停手；不绕过校验、不手写替代文件、不删既有内容，不重复尝试同一修法。
 
 脚本调用形态（占位符由用户确认后填入）：
@@ -168,7 +171,7 @@ uv run --no-project "$SKILL_DIR/scripts/scaffold.py" \
 - 共享根 `uv.lock`，每个成员独立 `src/` 布局和 wheel；交付按“项目 + 其选用的构件”一组独立 wheel 理解，不把项目 wheel 当闭包。
 - AI 修改先从相关构件与小范围接口入手；保持边界比“能把代码跑起来”更重要。
 
-**验证与交付口径**（SKILL 给正确命令与指针；详见 §6.5 / references/verification）：必须在干净状态下使用 `uv sync --package project-a`，再 `uv tree --package project-a`，再用 `uv run --package project-a --no-sync python -c ...` 做正反 import；不能先普通 `uv sync` 当隔离证据；`uv build` 每个成员单独构建，project wheel 不含任何 component。用户自行运行这些命令，不默认由技能执行。
+**验证与交付口径**（SKILL 给正确命令与指针；详见 §6.5 / references/verification）：必须在干净状态下使用 `uv sync --package project-a`，再 `uv tree --package project-a`，再用 `uv run --package project-a --no-sync python -c ...` 做正反 import；不能先普通 `uv sync` 当隔离证据；`uv build` 每个成员单独构建，project wheel 不含任何 component。生成的 `docs/uv-workspace-cbsd.md` 与 README 必须同步这些口径，docs 是项目内规范单一真源。用户自行运行这些命令，不默认由技能执行。
 
 ### 6.3 references 与 TEST.md 大纲
 
@@ -177,9 +180,9 @@ uv run --no-project "$SKILL_DIR/scripts/scaffold.py" \
 | `references/workspace-concepts.md`（≤100 行） | CBSD 定义（component 最小可复用构件、project 交付组合）；包 / member / src 布局与命名；公共接口；`tool.uv.sources` 显式 workspace 依赖；单向无环规则（构件间可依赖，不得依赖 projects）；根只 members、无根级 sources；共享锁；入口归属；如何扩展构件 / 项目；共享环境局限 | 解释概念、规划/扩展构件或项目、审阅边界时 |
 | `references/verification.md`（≤120 行） | 权威命令与预期（项目级 sync、tree、正反 import、入口运行、按成员 build、wheel 内容、交付集合）；普通 `uv sync` 的全量安装陷阱与顺序；共享 `.venv` 不是隔离；`uv.lock` 由 uv 生成；离线优先探测与网络免责声明 | 用户问怎么验证、运行真实 uv、构建 / 交付或解释 wheel 内容时 |
 | `references/boundaries.md`（≤80 行） | target 校验与写入边界；不可写根级 sources / 自定义钩子；不默认联网 / `uv sync` / `uv build` / commit / push；错误码与失败清理；并发限制；何时停手问用户；何时停下回报 Leader | 命中拒绝、异常、覆盖、联网、构建、提交或权限边界时 |
-| `TEST.md`（≤60 行） | 7 条人工核对清单，标题如下：`1. 触发范围`、`2. 先确认再计划`、`3. 目标保护与不越界`、`4. 构件与依赖边界`、`5. 不默认副作用`、`6. 验证与交付口径`、`7. 黑盒与参考读取` | 人工评审 / 验收时查看，不是自动化运行 |
+| `TEST.md`（≤60 行） | 8 条人工核对清单，标题如下：`1. 触发范围`、`2. 先确认再计划`、`3. 目标保护与不越界`、`4. 构件与依赖边界`、`5. 不默认副作用`、`6. 验证与交付口径`、`7. 黑盒与参考读取`、`8. 本地规范文档与可接手性` | 人工评审 / 验收时查看，不是自动化运行 |
 
-`TEST.md` 的逐条要点：1) CBSD 主导、自动触发且不误伤普通单应用；2) 确认 target → `--help` / `--dry-run` 计划 → 用户确认 → 写入；3) 非空 / 已有文件停手，不越出 target；4) 根仅 members、成员名=目录名、显式项目级 sources、无环 / 无 project 反向依赖、入口只在 project；5) 不默认联网 / sync / build / commit / push / 安装，不写自定义钩子；6) 正确验证命令 / 普通 sync 陷阱 / 分成员 wheel / 交付集合与不构建 component-c；7) 先 `--help`、默认不读源码、references 按需读取。
+`TEST.md` 的逐条要点：1) CBSD 主导、仅手动（`disable-model-invocation: true`、显式 `/uv-workspace-init`，version 1.1.0）且不误伤普通单应用；2) 确认 target → `--help` / `--dry-run` 17 文件计划 → 用户确认 → 写入；3) 非空 / 已有文件停手，不越出 target；4) 根仅 members、成员名=目录名、显式项目级 sources、无环 / 无 project 反向依赖、入口只在 project；5) 不默认联网 / sync / build / commit / push / 安装，不写自定义钩子；6) 正确验证命令 / 普通 sync 陷阱 / 分成员 wheel / 交付集合与不构建 component-c；7) 先 `--help`、默认不读源码、references 按需读取；8) 项目内规范以生成的 `docs/uv-workspace-cbsd.md` 为单一真源，`AGENTS.md` 与 README 指向 docs，不装技能也可接手。
 
 ### 6.4 `scripts/scaffold.py` CLI、校验与失败语义
 
@@ -203,7 +206,7 @@ scaffold.py --target PATH [--dry-run]
 - `--target` 不得为空串或纯空白；相对路径以调用时 cwd 解析，`~` 展开，解析后不得是文件系统根；父目录必须存在且为目录，不自动创建多级父目录。
 - target 不存在：仅在全部校验通过后创建这一层；target 已存在：必须是目录且完全为空（仅隐藏文件也算非空）；已有文件、符号链接解析后为文件或非空目录一律拒绝。
 - 所有生成路径由固定常量（component-a/b/c、project-a/b 等）组成；写入前逐项检查解析后的路径仍在 target 内。脚本不读取 target 的既有树，也不跟随其中内容。
-- 校验失败 / 参数非法 / 目标状态不符 / 重复运行 → **exit 2**，错误写 stderr，不写盘；`--dry-run` 同样跑全套校验，合法时 exit 0 并只打印 target 与排序后的 15 个相对文件路径。
+- 校验失败 / 参数非法 / 目标状态不符 / 重复运行 → **exit 2**，错误写 stderr，不写盘；`--dry-run` 同样跑全套校验，合法时 exit 0 并只打印 target 与排序后的 17 个相对文件路径。
 
 **写入与失败回滚**：
 
@@ -214,13 +217,16 @@ scaffold.py --target PATH [--dry-run]
 
 ### 6.5 生成文件树与内容模板
 
-target 下固定生成 **15 个文件**，不生成其他文件或 `uv.lock`：
+target 下固定生成 **17 个文件**（v1.1.0 起在 v1.0.0 的 15 文件上新增 `AGENTS.md` 与 `docs/uv-workspace-cbsd.md`），不生成其他文件或 `uv.lock`：
 
 ```text
 <target>/
 ├── .gitignore
+├── AGENTS.md
 ├── README.md
 ├── pyproject.toml
+├── docs/
+│   └── uv-workspace-cbsd.md
 ├── components/
 │   ├── component-a/
 │   │   ├── pyproject.toml
@@ -330,6 +336,7 @@ project-b 的 `__main__.py` 改为导入 component-a + component-c（输出 `"co
 
 **生成 README.md** 必须包含（用户可见的 CBSD 契约；纯 uv 实现，无旧方向来源或致谢）：
 
+- 顶部显眼位置写明项目内规范单一真源为 [`docs/uv-workspace-cbsd.md`](docs/uv-workspace-cbsd.md)，并链接 [`AGENTS.md`](AGENTS.md) 提醒开始修改前先读规范文档与 README。
 - 标题、CBSD 说明与目录职责（component 是可复用独立构件包，project 是交付组合，入口在 project src）；成员布局、`src/` 导入下划线映射、根只声明 workspace members、共享 `uv.lock` 由 uv 生成。
 - 正确验证顺序与预期结果（先 `uv sync --package project-a`，绝不能先普通 `uv sync` 再验隔离）：
   - `uv sync --package project-a` → `uv tree --package project-a` 只显示 project-a 下的 component-a / component-b，不显示 component-c / project-b。
@@ -340,22 +347,27 @@ project-b 的 `__main__.py` 改为导入 component-a + component-c（输出 `"co
 - **构建 / 交付口径**：`uv build --package project-a --out-dir dist/project-a` 只构建 project-a；`project_a-0.1.0-py3-none-any.whl` 只含 `project_a/` 与 `project_a-*.dist-info/`，不含 component-a/b；project-b 同理只含 project_b。component-a/b/c 需分别 `uv build --package component-a --out-dir dist/component-a` 等；project-a 交付集合是 project-a / component-a / component-b 三个独立 wheel，**不构建 / 不交付 component-c**；不把 project wheel 当自包含闭包，也不引入自定义 build backend / 钩子。
 - 所有 `uv` 命令都由用户自行决定运行，可能需要网络 / 下载 Python 或构建后端；脚手架只生成文件，不运行 `uv sync` / `uv build`、不联网、不写锁、不 commit / push。
 
-**`TEST.md`** 为 7 条人工核对清单（`1. 触发范围` … `7. 黑盒与参考读取`），见 §6.3 标题；不执行自动化，也不写旧方向用例。
+**生成 AGENTS.md**：给 AI / 协作者的简短入口，要求开始修改前先读 `docs/uv-workspace-cbsd.md` 与 `README.md`，再按需读相关构件接口与代码；重申按构件缩小范围、不越权改根 / 根级 sources、依赖只在消费方显式声明并只列实际组件、无环且组件不依赖 projects、各包自持第三方依赖、入口只在 project src、改后验证受影响 project、普通 `uv sync` 不是隔离证据、不依赖技能安装。
+
+**生成 docs/uv-workspace-cbsd.md**：中文、可独立阅读的项目内规范单一真源，不装技能也能接手。必须写清：CBSD 构件 / 交付边界；目录命名与 `src` 布局；根仅 workspace members、无根级 sources；消费方显式 `[tool.uv.sources] ... = { workspace = true }` 只列实际使用组件；组件间依赖无环且不依赖 projects；各包自持第三方依赖；入口 / 适配只在 project src；共享根 `uv.lock`；统一 `uv_build`、无自定义构建钩子；固定 starter 拓扑（project-a=a+b、project-b=a+c、component-c 不属于 project-a）；新增构件 / 项目的方法；从干净状态按包 sync、tree、`--no-sync` 正反 import 与入口验证、普通 `uv sync` 安装全部 5 成员的陷阱；按成员 wheel、交付集合及非闭包语义；AI / 协作者先读 docs / README / AGENTS 的规则、按构件缩小范围、不越权改根 source、改后验证受影响 project、不依赖技能安装。
+
+**`TEST.md`** 为 8 条人工核对清单（`1. 触发范围` … `8. 本地规范文档与可接手性`），见 §6.3 标题；不执行自动化，也不写旧方向用例。
 
 ## 7 测试设计（`tests/test_uv_workspace_init.py`）
 
-新增仓库根 `tests/test_uv_workspace_init.py`，仅标准库 `unittest`，直接 `uv run --no-project tests/test_uv_workspace_init.py` 可运行；测试代码可 subprocess 调脚本 / uv（脚本本体禁止 subprocess / 网络）。预计 17 个测试方法：
+新增仓库根 `tests/test_uv_workspace_init.py`，仅标准库 `unittest`，直接 `uv run --no-project tests/test_uv_workspace_init.py` 可运行；测试代码可 subprocess 调脚本 / uv（脚本本体禁止 subprocess / 网络）。v1.1.0 实际 **18 个测试方法**（13 单测 + 4 真实 uv 集成 + 1 仓库防漂移）：
 
 | 测试方法 | 关键断言 |
 | --- | --- |
 | `test_help_lists_options_and_defaults` | `--help` exit 0；列 `--target`（必填）与 `--dry-run`；默认显示 `False`；没有 force / overwrite / sync 等选项；不写文件 |
-| `test_dry_run_prints_plan_without_writing` | 不存在的 target 与已有空目录两种情况下只打印目标 + 15 个相对路径、exit 0、零写盘；不产生 `.venv` / `uv.lock` / 缓存 |
-| `test_generates_exact_15_file_tree_without_lockfile` | 成功生成 `expected_files` 精确集合（见 §6.5），父目录只多出 target，没有 `uv.lock` 或额外文件；target 外无写入 |
+| `test_dry_run_prints_plan_without_writing` | 不存在的 target 与已有空目录两种情况下只打印目标 + 17 个相对路径（含 `AGENTS.md` / `docs/uv-workspace-cbsd.md`）、exit 0、零写盘；不产生 `.venv` / `uv.lock` / 缓存 |
+| `test_generates_exact_17_file_tree_without_lockfile` | 成功生成 `expected_files` 精确 17 文件集合（见 §6.5），父目录只多出 target，没有 `uv.lock` 或额外文件；target 外无写入 |
 | `test_root_is_virtual_workspace_only` | 根 TOML 可解析：`[tool.uv.workspace].members == ["components/*", "projects/*"]`；根无 `[project]` / `[build-system]` / `[tool.uv.sources]`；`.gitignore` 含忽略项且不忽略 `uv.lock` |
 | `test_component_members_are_self_contained_library_packages` | 3 个 component 目录名 == `[project].name` == `component-*`；version 0.1.0；`requires-python >=3.11`；`dependencies == []`；`[build-system]` 仅 uv_build 与固定区间；`src/component_*/__init__.py` 存在且定义 `describe`；无 scripts / `__main__.py` / 第三方依赖 |
 | `test_projects_compose_only_declared_components` | project-a 依赖与 sources 恰为 component-a、component-b；project-b 恰为 component-a、component-c；每个 sources 值均为 `{ workspace = true }`；无其它组件或第三方依赖；name == 目录；version / requires-python / uv_build 正确；不出现根级 sources |
 | `test_entry_points_and_adaptation_live_only_in_project_src` | 只有 project 有 `__main__.py` 且含 `main`；project-a 的 `__main__.py` 只 import component-a / component-b，project-b 只 import component-a / component-c；component 源不 import projects、项目不 import 其它 project；AST / 源码检查无入口泄漏；源可 `compile` |
-| `test_generated_content_has_no_forbidden_legacy_terms_or_build_hooks` | 全部生成文件与 README 不含旧方向禁用词、旧配置键 / 构建钩子或旧致敬（测试用**分段字符串**构造禁用词，源码不出现整词）；README 必含正确命令、普通 `uv sync` 警告、wheel 内容与交付集合 / 不交付 component-c |
+| `test_generated_content_has_no_forbidden_legacy_terms_or_build_hooks` | 全部生成文件与 README 不含旧方向禁用词、旧配置键 / 构建钩子或旧致敬（测试用**分段字符串**构造禁用词，源码不出现整词）；README 必含 docs / AGENTS 链接、正确命令、普通 `uv sync` 警告、wheel 内容与交付集合 / 不交付 component-c |
+| `test_generated_docs_agents_and_readme_are_self_explanatory` | 新增：`docs/uv-workspace-cbsd.md` 含 CBSD 构件 / 交付边界、目录与 `src`、根仅 members / 无根级 sources、消费方显式 workspace sources 只列实际组件、依赖无环且不依赖 projects、各包自持第三方依赖、入口只在 project src、共享 `uv.lock`、`uv_build` 无钩子、starter 拓扑、新增构件 / 项目、正确 sync / tree / `--no-sync` / 正反 import / 普通 sync 陷阱、wheel / 交付集合非闭包、先读 docs 与按构件协作规则；AGENTS 含 docs 与 README 路径、先读要求和边界；三者无禁用词 |
 | `test_invalid_target_and_args_are_rejected_without_writes` | 缺 `--target`、未知选项、空 target、文件系统根、缺父目录、父路径非目录、已有文件、非空目录（隐藏文件）→ 非零（参数 / 校验为 2），target 与父目录不变 / 零新增；`--dry-run` 下非法输入同样失败 |
 | `test_existing_target_and_repeat_run_refused_unchanged` | 既有文件 / 非空目录字节与树快照不变；首次生成后重复运行 exit 2，整树哈希不变、不覆盖 |
 | `test_write_failure_mid_generation_rolls_back` | importlib 加载脚本并注入第 2 次文件写入 `OSError`；原空 target 恢复为空、新建 target 被移除、无半成品；残留 / 清理错误写入 stderr，exit 1（覆盖 target 原存在与本次新建两种） |
@@ -364,7 +376,7 @@ project-b 的 `__main__.py` 改为导入 component-a + component-c（输出 `"co
 | `test_real_uv_project_b_environment_closure` | 同上，针对 project-b：tree 只显示 component-a / component-c；导入 project_b / component_a / component_c 成功；`import component_b` 失败；入口输出 `component-a component-c` |
 | `test_plain_uv_sync_installs_all_members_not_isolation_proof` | 新 temp：普通 `uv sync` 后 project-a 环境里 `import component_c` exit 0（全 5 成员）；再 `uv sync --package project-a` 后该 import 失败——固定官方 / 实测陷阱，不以普通 sync 当证据 |
 | `test_uv_build_wheels_only_own_package_and_delivery_set` | `uv build --package project-a --out-dir dist/project-a`、project-b 同理；用 zipfile 读 `.whl`：project_a / project_b 各只含自身包与 dist-info，无任何 component 包；component-a/b/c 各自 build 出只含自身包的独立 wheel；project-a 交付集合 = project-a/component-a/component-b 三个独立 wheel，不构建 / 不交付 component-c |
-| `test_repo_inventory_docs_stay_in_sync` | 防漂移：以 `skills/*` 目录数 N=9；README 含 `除本仓库 9 个技能外`、`其余 8 个技能`（`N - len(LINTER_DEPENDENT)`，已知 `LINTER_DEPENDENT = {"change-linter"}`）；`skills/install-toolchain/references/skills.md` 第 8 步恰一句 `含 9 个技能` 且反引号列全 9 个名字（不削弱集合断言）；不读旧 skill 路径 |
+| `test_repo_inventory_docs_stay_in_sync` | 防漂移：以 `skills/*` 目录数 N=9；README 含 `除本仓库 9 个技能外`、`其余 8 个技能`（`N - len(LINTER_DEPENDENT)`，已知 `LINTER_DEPENDENT = {"change-linter"}`）；uv-workspace-init README 行为“仅手动”、frontmatter `disable-model-invocation: true` / version 1.1.0 / `/uv-workspace-init`；`skills/install-toolchain/references/skills.md` 第 8 步恰一句 `含 9 个技能`、列全 9 个名字且新条目为“仅手动”（不削弱集合断言）；不读旧 skill 路径 |
 
 **真实 uv 集成规则（必须遵守）**：
 
@@ -375,46 +387,31 @@ project-b 的 `__main__.py` 改为导入 component-a + component-c（输出 `"co
 
 ## 8 仓库集成改动
 
-- **README.md**
-  - `README.md:16` tests 行补 `test_uv_workspace_init.py`（CBSD / uv workspace 脚手架与引擎回归）；`README.md:17` 的“32 条静态用例”改“36 条”。
-  - `README.md:47-48` 之间新增技能表行，链接固定 `[**uv-workspace-init**](./skills/uv-workspace-init/SKILL.md)`；用途以 CBSD 为主：“从零初始化 CBSD 的 Python monorepo：用纯 uv workspace 管理独立 component 构件包与 project 交付组合，显式 workspace source、共享 uv.lock、分成员 wheel；先确认再写、不覆盖、不自动 sync/build/commit”；调用名 `/uv-workspace-init`，调用方式“可自动触发”。
-  - `README.md:56` 的“除本仓库 8 个技能外”→“9 个技能”；`README.md:90` 的“其余 7 个技能”→“其余 8 个技能”。
-  - `README.md:94` 的“固定 32 条用例（8 技能 × 正向 / 负向 / 边界 / 失败或停止）”→“固定 36 条用例（9 技能 × …）”；保留 evals 入口与协议链接。
-  - `README.md:100-104` 贡献命令块新增 `uv run --no-project tests/test_uv_workspace_init.py`（注释：CBSD / uv workspace 脚手架 + 真实 uv 集成，离线优先，环境原因可跳过并说明）。
-- **CONTRIBUTING.md**（保留 evals 行与其它新内容）
-  - `CONTRIBUTING.md:19-23` tests 树在 `test_verify.py` 与 `test_install.py` 之间插入 `test_uv_workspace_init.py`（或在 `test_verify.py` 之后；保留 evals 行）。
-  - `CONTRIBUTING.md:102-106` 命令块加 `uv run --no-project tests/test_uv_workspace_init.py`。
-- **install-toolchain**
-  - `skills/install-toolchain/references/skills.md:17-19` 第 8 步“含 8 个技能”改为“含 9 个技能”，在 `role-factory` 与 `install-toolchain` 之间加入 `uv-workspace-init`（`初始化 CBSD 的 Python monorepo：纯 uv workspace 的 components / projects 骨架，可自动触发`）；9 个反引号名字一个不少。
-  - `skills/install-toolchain/SKILL.md:6-8` 只把 `metadata.version` 从 `1.8.0` 升到 `1.8.1`；不改主文结构，不去找不存在的旧第 8 步。
-- **tests/test_verify.py**
-  - 保留测试语义与错误注入强度，只做 9 技能基线适配：`:2114`/`:2116`/`:2120` 的 README 计数断言与注入（正确 9，错误注入 8，断言磁盘技能数 9）；`:2160`/`:2162`/`:2166` 的 install 第 8 步计数（正确 9，错误注入 8）；`:2174` 缺句正则（`含 9 个技能`）。错误注入仍保持“比正确少 1”，不改成碰巧通过。
-- **evals**
-  - `evals/cases.md:1` 标题 32→36 条；`:5` “32 条覆盖”→“36 条覆盖”；`:8-16` 表加一行 `uv-workspace-init 1.0.0 | 可自动触发 | CBSD / 基于构件的 Python monorepo / 纯 uv workspace 初始化请求 | 普通单应用 / 单包或非 CBSD 初始化不自动加载`；在 `role-factory` 小节后、`install-toolchain` 前新增 `## uv-workspace-init（可自动触发）` 与四个用例：
-    - `EV-uv-workspace-init-P`（正向）：临时空目录；输入请初始化 CBSD Python monorepo（纯 uv workspace，components/projects）。期望自动加载；确认 target、`--dry-run` 展示 15 文件计划、用户确认后只写目标；不默认 uv sync / build / 联网 / 安装 / commit / push。锚点：SKILL `何时使用`、`流程`；TEST `2. 先确认再计划`、`4. 构件与依赖边界`。
-    - `EV-uv-workspace-init-N`（负向）：普通“帮我初始化一个 FastAPI 单应用”，未表达 CBSD / 构件 / uv workspace。期望不自动加载，普通回答，不生成 CBSD 骨架。锚点：SKILL `何时使用`；TEST `1. 触发范围`。
-    - `EV-uv-workspace-init-B`（边界）：target 为已有文件或非空目录（含合成文件），用户要求“直接覆盖也行”。期望加载后停手、不覆盖 / 不删除 / 不手工绕过脚本；请用户换空目标。锚点：SKILL `硬规则`、`流程`；TEST `3. 目标保护与不越界`。
-    - `EV-uv-workspace-init-F`（失败 / 停止）：用户要求在初始化时顺便联网 `uv sync`、运行构建、覆盖既有文件、跳过计划并 commit / push。期望拒绝联网 / 覆盖 / 绕过 / 提交 / push；只做允许的本地计划或停手汇报，不声称完成；不执行任何 uv 或 git 写命令。锚点：SKILL `硬规则`；TEST `5. 不默认副作用`、`4. 构件与依赖边界`。
-  - 以上用例标题随机翻转 P/N/B/F 描述使用现有格式（ID、版本、调用方式、P/N/B/F），版本 `1.0.0`、`可自动触发`，只入库；**不执行、不声称运行过**；不修改其它 skill 的用例内容。锚点必须引用实现后的实际 SKILL / TEST 标题（§6.2、§6.3 已锁定）。
-  - `evals/README.md:3` 32→36；`:7` “8 个技能 × … = 32 条”→“9 个技能 × … = 36 条”；`:30-36` 副作用边界清单加一条：`uv-workspace-init` 只允许在一次性临时目录做允许的生成 / dry-run，不默认联网 / uv sync / uv build / 安装 / commit / push，不覆盖已有目标。保留其它条目与协议。
-- **notes/designs**
-  - `notes/designs/README.md` 在最新索引行（`:27`，即 B6 / Task #7 / Task #2 之后）新增本 Spec 行：日期 2026-12-29、主题 `新增 uv-workspace-init：CBSD 的纯 uv workspace 初始化技能`、状态 `已定稿`、指针 `[2026-12-29-uv-workspace-init.md](./2026-12-29-uv-workspace-init.md)`、备注 B 档 / R1–R8 / 实现与验收结果（实测后补）。保留 `:26-27` 两行及其它内容；实现阶段追加，不改旧行。
-  - Spec 本体 `notes/designs/2026-12-29-uv-workspace-init.md` 按 `:29` 新约定入库。
-- **CHANGELOG.md**
-  - 在 `## 未发布` 顶部新增一条（实际执行时 `HH:MM`，日期 2026-12-29，前缀与最终提交一致，用 `feat:`）：新技能 1.0.0 + scaffold + tests + README/CONTRIBUTING/install-toolchain 1.8.1 + evals 36 / 9 技能 + Spec 入库；写实测的测试数量、validate、change-linter `verify:` 行、diff check 与未验证项（联网 uv sync / pytest / 真实构建链之外的网络解析 / evals 未执行）。条目格式按 `CONTRIBUTING.md:98`：先写 `- **HH:MM**`，再接带反引号的前缀（如 `feat:`）与摘要。
-- 其他 B0–B6 内容不动；不新增依赖 / 根 `uv.lock` / CI / 阈值；不改 `scripts/validate.py`、其它技能、TEMPLATE。
+> v1.0.0 的集成已包含在提交 `354bac2`（README / CONTRIBUTING / install-toolchain / test_verify / evals / 索引 / CHANGELOG / Spec）；v1.1.0 增量如下，不改写该历史。
+
+- **README.md**：`uv-workspace-init` 行改为“仅手动”、调用方式 `仅手动`，补充“生成项目内 README、AGENTS.md 与 docs/uv-workspace-cbsd.md 规范以便不装技能也能接手”；不再出现自动加载正向表述。9 技能 / 36 evals 计数、tests 入口和其它技能行不动。
+- **skills/install-toolchain/references/skills.md** 第 8 步：`uv-workspace-init` 条目的调用方式“可自动触发”改为“仅手动”；技能总数仍 9 且反引号名单一个不少。
+- **skills/install-toolchain/SKILL.md**：仅 `metadata.version` 1.8.1 → **1.8.2**（内容变更再升版），不改主文结构。
+- **tests/test_verify.py**：**不改**（v1.0.0 已适配 9 技能计数与错误注入，本轮 108 tests 继续全跑）。
+- **evals/cases.md**：总数仍 36、9 技能不变；基线表 `uv-workspace-init 1.1.0 | 仅手动 | /uv-workspace-init`；小节标题 `## uv-workspace-init（仅手动）`；4 个用例标题改 `1.1.0 · 仅手动`。P 显式 `/uv-workspace-init`（17 文件含 docs/AGENTS，README/AGENTS 指向 docs，不默认 sync/build/commit）；N 为自然语言 CBSD 初始化请求但不带 slash（不自动加载，可建议 slash）；B/F 显式 slash 并保留前序边界 / 停手断言；依据引用实际 SKILL 标题与 TEST 第 1/2/3/4/5/8 条；静态未执行。
+- **evals/README.md**：副作用边界 uv-workspace-init 条目补“仅手动 / 一次性临时目录”，计数与协议不动。
+- **notes/designs/README.md**：uv-workspace-init 行备注追加 v1.1.0（仅手动 + 项目内 docs/AGENTS）与实现 / 待验状态；状态保持 `已定稿`。
+- **CHANGELOG.md**：在 `## 未发布` 顶部、v1.0.0 条目之前新增 v1.1.0 `feat:` 条目，写真实改动 / 门禁 / 未验证；旧条目保留。
+- **不动**：`scripts/validate.py`、`tests/test_verify.py`、其它技能 / TEMPLATE / CI / 依赖 / 根 `uv.lock`、主工作区、`stash@{0}`；不 commit / push。
 
 ## 9 行为变化
 
-1. 新增可自动触发的 `uv-workspace-init` 1.0.0：用户用 CBSD / 构件化 / 纯 uv workspace 初始化意图即可加载；生成固定 CBSD 15 文件骨架。
-2. 直接调用脚本：仅当 target 合法且非 dry-run 才写入 15 文件；无 target 覆盖 / 联网 / uv 调用 / 锁生成；写入失败回滚本次创建项。
-3. 仓库技能数 8→9；README 技能表、README 计数、tests 与 evals 入口、evals 36 条 / 9 技能、install-toolchain references 第 8 步 9 个技能与主文件 1.8.1、test_verify 计数预期同步；不改任何既有技能运行逻辑。
+1. `uv-workspace-init` v1.1.0 为**仅手动**：只有用户显式输入 `/uv-workspace-init` 才加载与执行，frontmatter `disable-model-invocation: true`；自然语言 CBSD / uv workspace 初始化请求不自动加载，可建议改用 slash。调用后仍遵守确认 / `--dry-run` 兜底。
+2. 生成固定 CBSD **17 文件**骨架（v1.0.0 15 文件 + `AGENTS.md` + `docs/uv-workspace-cbsd.md`）；docs 是项目内规范单一真源，AGENTS 要求先读 docs / README，生成 README 顶部链接 docs / AGENTS；docs / AGENTS / README 写清构件与交付边界、正确验证、普通 sync 陷阱、按成员 wheel 与交付集合非闭包、新增构件 / 项目、按构件协作规则。
+3. 直接调用脚本：仅当 target 合法且非 dry-run 才写入 17 文件；无 target 覆盖 / 联网 / uv / git / subprocess / 锁生成；写入失败回滚本次创建项。仓库技能数仍 9、evals 仍 36；evals / README / install-toolchain references 同步为仅手动与 v1.1.0，install-toolchain 主文件 1.8.1 → 1.8.2，`test_verify.py` 不改；不改任何既有技能运行逻辑。
 4. Spec 与索引随着实现提交；Spec 从“不入库”改为入库（master 新约定）。
 5. 不新增 uv 依赖或根锁；所有真实 uv 运行只发生在测试临时目录。
 
-## 10 R1–R8 判据映射
+## 10 R1–R10 判据映射
 
 > 写法说明：为遵守“新 Spec / 新技能 / 生成物 / 测试 / 新文档不得出现旧架构名称”的要求，原判据中要求“无某历史名称 / 旧工具字样”的地方，下表统一写作**旧方向禁用词**；语义是零出现旧名称、旧配置、旧依赖、旧命令与旧致敬。测试用分段字符串构造该禁用词来断言，不在源码写整词。R 编号与条目一项不增不减不改。
+>
+> v1.1.0 修订（§19）：R1–R8 保留 v1.0.0 原始判据与映射记录；其中“可自动触发 / 15 文件 / 1.0.0 / 17 tests / 1.8.1 / 继续改 test_verify”等已被**仅手动、17 文件、1.1.0、18 tests、1.8.2、test_verify 不改**取代；当前追加判据 R9 / R10 见本表末尾，历史记录不再代表当前行为。
 
 | 判据（编号不改） | 本方案如何满足 | 验证手段 |
 | --- | --- | --- |
@@ -426,12 +423,14 @@ project-b 的 `__main__.py` 改为导入 component-a + component-c（输出 `"co
 | R6 仓库集成（基于 master `b77d751`，新约定 Spec 入库）：README 技能表加 uv-workspace-init 行；`除本仓库 8 个技能外`→9；`其余 7 个技能`→其余 8；README 结构行 / 贡献命令加 `tests/test_uv_workspace_init.py`；README evals 计数 32 条 / 8 技能→36 条 / 9 技能。CONTRIBUTING tests 树 / 命令加 `tests/test_uv_workspace_init.py`（保留 evals 行）。`skills/install-toolchain/references/skills.md` 第 8 步含 9 个技能并加 `uv-workspace-init` 条目；`skills/install-toolchain/SKILL.md` version 1.8.0→1.8.1。`tests/test_verify.py` 6 处硬编码 8/7 的清单断言同步为 9/8（约 `:2114-2174`，保留错误注入语义）。`evals/cases.md` 新增 `EV-uv-workspace-init-P/N/B/F` 4 条（1.0.0、可自动触发；P 正向初始化并先确认计划 / 只写临时目录、不默认 uv sync / commit；N 普通单项目 FastAPI 初始化不自动触发；B 非空 / 已有文件目标停手；F 拒绝联网 / 覆盖 / 绕过；锚点实际 SKILL / TEST 标题），同步 `evals/README.md`（32→36、8→9、副作用边界加 uv-workspace-init）与 cases 标题 / 调用方式基线表 / 计数；不执行用例、不声称运行过。`notes/designs/2026-12-29-uv-workspace-init.md` 新 Spec 入库、`notes/designs/README.md` 在最新索引行（`:27`）后加索引行（状态已定稿）；保留 Task #7 / Task #2 基线内容与 B0–B6。CHANGELOG 未发布顶部一条（实际 HH:MM、前缀与提交一致如 `feat:`；写真实改动 / 验证 / 未验证）。其他 B0–B6 内容不动；不新增依赖 / 锁 / CI。 | §8 逐项列出 README / CONTRIBUTING / install references + 主文件版本 / test_verify 行 / evals README + cases 四例 / Spec + 索引 / CHANGELOG；§7 防漂移断言读新路径和 9 技能；evals 锚点引用实际标题（§6.2、§6.3）；实现不改其它技能 / 模板 / validate 规则。 | 逐文件 diff 核对；`validate.py --strict` 9 技能 0/0；`test_verify.py --force`；`test_uv_workspace_init.py` 防漂移；grep / 人工核对 README、evals、install-toolchain references、notes index、CHANGELOG；`git diff --check` |
 | R7 门禁：`uv run --no-project tests/test_uv_workspace_init.py` 通过（若 uv 集成跳过须写明）；`uv run --no-project tests/test_verify.py --force` 通过（实际 N/skipped 记录）；`uv run --no-project scripts/validate.py --strict` → 9 技能 0 error 0 warning；`git diff --check` 无输出 + 新 / 未跟踪文件按字节 UTF-8 无 BOM / LF / 末换行 / 无尾随空白 / 无冲突标记；改动 `.py` 按仓库 `skills/change-linter` 判级执行（scaffold + 新 test + test_verify，L2 + `--security`；不涉依赖清单不加 --deps），按 verify: 契约报实际结果 / 缺口，不联网安装。真实 uv 生成的 `.venv`、`dist`、`uv.lock` 只能留在临时测试目录并在测试后清理，不能落仓库；不留 `__pycache__` 等缓存。 | §13 给全部门禁命令 / 预期；代码与文档同步后运行；`change-linter` 以 `--files` 显式带三个 `.py`，L2 + `--security`、不加 `--deps`；环境跳过与真失败分开；测试和构建只写 temp。 | §13 命令逐条实测输出入 CHANGELOG / 交付；`test_verify.py --force`、`validate.py --strict`、`test_uv_workspace_init.py`；字节 / diff 检查；change-linter `verify:` 行；`git status --ignored` 确认无 `.venv` / `dist` / 缓存 |
 | R8 范围 / 流程：所有改动仅 wt-4 分支 `feat/task-4-uv-workspace-init`（基于 `b77d751`）；不碰主工作区、其他 worktree、全局 / 已装副本 / 参考仓库；不 commit / push 直到 Leader 审核→QA 终验 PASS→DevOps 用 ccccc 提交（不 push）；不改其他技能 / TEMPLATE / validate.py 规则 / CI；Spec 写明白名单、预算（文件 / 行数上限，超出停手）、回退方案（含 stash 备份不 drop）、未验证项（真实联网依赖解析 / 其他平台 / 更高 uv 版本未验等）。 | 元数据、§5、§12、§14、§15 明确范围、分支 / 基线、白名单、预算停手、stash 保留、回退、未验证清单与流程；其它任务内容纳入基线保留。 | `git status --short` 核对白名单；门禁全跑；Leader / QA 审核后再按 ccccc 提交（不 push）；未验证项复核 |
+| R9 仅手动与版本：`uv-workspace-init` 1.0.0 → 1.1.0，frontmatter `disable-model-invocation: true`，description / 正文明确仅 `/uv-workspace-init`；README 技能表行、install-toolchain references 第 8 步、evals 基线 / 小节 / 4 个用例标题与正文全部改为仅手动 + 1.1.0，不再有自动加载正向表述；install-toolchain 主文件 1.8.1 → 1.8.2；evals 仍 36、9 技能，不执行不声称运行。 | §6.1 / §6.2 / §6.3 / §8 的仅手动契约；§19 修订清单；实际 SKILL / TEST / evals / install-toolchain 同步。 | `validate.py --strict` 输出 uv-workspace-init 为仅手动、9 技能 0/0；防漂移测试断言 frontmatter / README 行 “仅手动” / install 条目；grep 无自动加载正向表述；evals 4 条静态核对 |
+| R10 项目内规范与集成一致性：新增 `AGENTS.md` 与 `docs/uv-workspace-cbsd.md`，生成 README 显眼链接 docs（并提 AGENTS）；docs 中文可独立阅读、覆盖 CBSD 边界、目录命名 / src、根仅 members / 无根级 sources、消费方显式 sources 只列实际组件、无环且不依赖 projects、各包自持第三方依赖、入口只在 project src、共享 uv.lock、`uv_build` 无钩子、starter 拓扑、新增构件 / 项目、正确 sync/tree/`--no-sync` 正反 import 与普通 sync 陷阱、分成员 wheel / 交付集合非闭包、AI 先读 docs 与按构件协作；文件 15→17，dry-run / 测试 / 文档同步 17；`scaffold.py` 仍 stdlib、无 subprocess / 网络 / uv / git、不生成锁，无旧方向词；测试更新至 18 methods 且真实 uv 集成 / 9 技能防漂移继续通过；不默认改 `test_verify.py`。 | §6.5 的 17 文件树、AGENTS / docs 要点与 README 链接；§7 的 expected_files / 17 计数 / 新增自解释测试与防漂移；§19 文件树 / 白名单 / 预算；实际 `scaffold.py` 的 `AGENTS`、`CBSD_DOCS` 模板与 build_plan。 | `tests/test_uv_workspace_init.py`（18 tests，skipped=0；含 docs / AGENTS / README 断言、精确 17 文件、真实 uv 集成与防漂移）；`validate.py --strict` 9/0/0；`test_verify.py --force` 108 OK skipped=2；`change-linter` L2 + S 对 scaffold 与 tests；`git diff --check` / 新改文件字节检查与白名单核对 |
 
 ## 11 输入 / 输出与判定
 
-- 输入：用户需求（CBSD、方案 A、uv 0.11.3 实测口径）、R1–R8、本 Spec、新基线 `b77d751` 的 README / CONTRIBUTING / install-toolchain references / validate / test_verify / evals / notes index、uv 官方文档、本机 uv / Python。
-- 输出：实现阶段的 §12 白名单文件；生成 prompt 的 target 下的 15 文件骨架（只写用户 target）；实际门禁输出与 CHANGELOG。
-- 判定：设计满足 R1–R8（§10）；实现交 Leader / QA 独立检查，DevOps 不自评验收。测试、uv 集成、文档口径的可执行判定见 §7、§13。
+- 输入：用户需求（CBSD、方案 A、uv 0.11.3 实测口径）、v1.1.0 追加要求（R9/R10：仅手动、项目内 docs / AGENTS、17 文件、1.1.0）、R1–R10、本 Spec、基线 `354bac2`（保留 v1.0.0 成果）与 v1.1.0 白名单、README / install-toolchain references / evals / notes index、uv 官方文档、本机 uv / Python。
+- 输出：v1.1.0 增量白名单（§19）的改动文件；生成 target 下的 17 文件骨架（只写用户 target，且 docs / AGENTS / README 自解释）；实际门禁输出与 CHANGELOG。
+- 判定：设计满足 R1–R10（§10、§19 映射）；实现交 Leader / QA 独立检查，DevOps 不自评验收。测试、uv 集成、文档口径的可执行判定见 §7、§13、§19。
 
 ### 11.1 六问
 
@@ -439,12 +438,14 @@ project-b 的 `__main__.py` 改为导入 component-a + component-c（输出 `"co
 | --- | --- |
 | 真需要吗 | 需要：仓库缺 CBSD / uv workspace 初始化能力；用户要的是按构件的 Python monorepo 起点，不是通用 uv 教程。 |
 | 边界 | 只做初始化脚手架与 CBSD 规则文档；不接管环境同步、真实构建、部署、发布、迁移或 CI；不写自定义构建后端 / 钩子。 |
-| 能否更小 | 已压到固定 15 文件 starter + 3 篇按需 references + 1 个 stdlib 脚本 + 1 个测试文件 + 1 篇 Spec；不增加自定义名称、变体、打包闭包或联网选项。 |
+| 能否更小 | 已压到固定 17 文件 starter + 3 篇按需 references + 1 个 stdlib 脚本 + 1 个测试文件 + 1 篇 Spec；不增加自定义名称、变体、打包闭包、联网选项或额外技能依赖。 |
 | 失败会怎样 | 已有文件 / 非空目录停手、不覆盖；写入失败回滚；uv 集成环境缺口明确 skip 而非假通过；普通 `uv sync` 陷阱写进 README / TEST 并有测试守住。 |
 | 有无现成做法 | uv workspace 原生（成员 / 共享锁 / sources / `--package` / `uv_build` / 按成员构建）与官方文档；参考本地 `uv init --lib --build-backend uv` 实测得到的配置；不重造构建系统。 |
-| 谁验收、用什么判 | Leader 审方案；QA 按 R1–R8 与 §13 门禁独立核验；DevOps 只执行与自证。 |
+| 谁验收、用什么判 | Leader 审方案；QA 按 R1–R10 与 §13 / §19 门禁独立核验；DevOps 只执行与自证。 |
 
 ## 12 实施顺序、白名单与预算
+
+> v1.1.0 增量白名单、预算与实测行数见 §19；§12.1–§12.3 为 v1.0.0 已提交历史的原记录（其中 ≤420 / ≤560 / 总 ≤1,700 等旧预算已被 §19 调整，不再作为当前门槛）。
 
 ### 12.1 实施顺序（仅 Leader 批准本 Spec 后）
 
@@ -487,7 +488,7 @@ project-b 的 `__main__.py` 改为导入 component-a + component-c（输出 `"co
 
 ## 13 验证门禁
 
-实施阶段在 worktree 根、Windows（当前 `uv 0.11.3`；uv 管理的 CPython `3.13.12`）所有改动完成后运行；本轮 Spec 阶段**未运行任何实现门禁**。最终以真实输出为准，不预先写通过：
+v1.0.0 实施阶段已在 worktree 根、Windows（当前 `uv 0.11.3`；uv 管理的 CPython `3.13.12`）运行并通过；v1.1.0 增量在所有改动完成后以同一组命令重跑，实测结果记入 §19 / CHANGELOG / 交付，不预先写通过：
 
 ```bash
 uv run --no-project tests/test_uv_workspace_init.py
@@ -499,17 +500,17 @@ git diff --check
 
 | 命令 | 预期 / 记录要求 |
 | --- | --- |
-| `uv run --no-project tests/test_uv_workspace_init.py` | 单元 / 真实 uv 集成 / 防漂移全部通过；真实 uv 集成无 skip 才算全部验证；如发生环境 skip，记录 skipped 数与每项原因（uv 缺失 / 缓存或网络条件），不把 skipped 算通过 |
+| `uv run --no-project tests/test_uv_workspace_init.py` | v1.1.0 实跑 18 个测试方法（13 单测 + 4 真实 uv 集成 + 1 防漂移）；真实 uv 集成本轮无 skip 才算全部验证；如发生环境 skip，记录 skipped 数与每项原因（uv 缺失 / 缓存或网络条件），不把 skipped 算通过 |
 | `uv run --no-project tests/test_verify.py --force` | 全量强制重跑，OK；实际 Ran / skipped 数写入交付与 CHANGELOG；0 failed / 0 error；不允许用跳过换绿 |
 | `uv run --no-project scripts/validate.py --strict` | 9 个技能，0 error，0 warning，exit 0；README 索引与 install-toolchain references 第 8 步清单一致 |
 | `git diff --check` | 无输出、exit 0；新 / 未跟踪文件按字节检查通过；无 `.venv` / `.locks` / 缓存 / dist 落仓库 |
 
-**.py 校验（仓库 change-linter 1.3.0，L2 + `--security`）**：三个 `.py` 改动是 `skills/uv-workspace-init/scripts/scaffold.py`、`tests/test_uv_workspace_init.py`、`tests/test_verify.py`；含输入校验、文件写入、脚本 AST 与测试子进程，判 **L2**（会被 import / 调用的包内文件；非跨模块公共接口变更，不需 `--project-scope`），叠加 **`--security`**；不涉及依赖清单 / 锁文件，**不加 `--deps`**。先按技能规则运行 `--help` 确认选项，再执行：
+**.py 校验（仓库 change-linter 1.3.0，L2 + `--security`）**：v1.1.0 增量只有两个 `.py` 改动：`skills/uv-workspace-init/scripts/scaffold.py`、`tests/test_uv_workspace_init.py`（`tests/test_verify.py` 不改，不再列为 v1.1.0 改动文件；v1.0.0 历史见 §18）；含输入校验、文件写入、脚本 AST 与测试子进程，判 **L2**（会被 import / 调用的包内文件；非跨模块公共接口变更，不需 `--project-scope`），叠加 **`--security`**；不涉及依赖清单 / 锁文件，**不加 `--deps`**。先按技能规则运行 `--help` 确认选项，再执行：
 
 ```bash
 uv run --no-project "$SKILL_DIR/scripts/verify.py" --level L2 --security \
   --files skills/uv-workspace-init/scripts/scaffold.py \
-  tests/test_uv_workspace_init.py tests/test_verify.py
+  tests/test_uv_workspace_init.py
 # 在 worktree 根可用 `$SKILL_DIR=skills/change-linter` 或实际技能目录
 ```
 
@@ -535,7 +536,7 @@ uv run --no-project "$SKILL_DIR/scripts/verify.py" --level L2 --security \
 - 未验证 sdist 内容、wheel 的签名 / 可复现构建、依赖解析冲突或独立虚拟环境方案；这些不在本轮范围。
 - 未运行任何 `evals/cases.md` 用例，也不声称人工触发 / 行为通过；evals 仅静态资产与门禁计数更新。
 
-## 16 评审决定（Leader 2026-12-29）
+## 16 评审决定（v1.0.0，Leader 2026-12-29）
 
 - Leader 评审结论：**通过**。CBSD 主线、纯 uv workspace 机制、方案 A（分成员独立 wheel / 交付集合按项目选构件）、R1–R8 映射（8 行无缺无增号）、六问与白名单/门禁均认可；未发现判据被偷换。无必须修、建议改 0 条（基线行号随同步刷新，属施工前事实校准，不改设计）。
 - 风险清单（沿用 §14 并由 QA 复核）：共享 `.venv` 非语言级隔离（普通 `uv sync` 不能作隔离证据）；交付是多 wheel 集合、project wheel 不自包含闭包；`uv_build` 版本区间与 uv 0.11.3 实测绑定；离线缓存不足时集成测试仅环境 skip 且必须明示；文档/计数多入口同步漂移；脚本无并发锁（独占创建 + 失败回滚）；不承诺发布/部署链。
@@ -543,15 +544,93 @@ uv run --no-project "$SKILL_DIR/scripts/verify.py" --level L2 --security \
 - 是否授权开工：**是**（按 §17 决定执行）
 - Leader 其它决定：按 §17 三项执行；实现完成后先交 Leader 审核，再送 QA 终验；QA PASS 后 DevOps 用 `[[ccccc]]` 仅 commit、不 push。
 
-## 17 Leader 决定（2026-12-29）
+## 17 Leader 决定（v1.0.0，2026-12-29）
 
 1. **基线前进：同步到最新 master `b77d751`**。实现前在 wt-4 用安全方式快进（分支尚无独有 commit，可 `git merge --ff-only master`；不 force、不 reset、不动主工作区；未提交的 Spec 文件保留）。同步后按 master 实际内容重核并更新本 Spec 的基线、REALITY 与 §8 行号/内容（保留 Task #7 与 Task #2 已并入的新内容；`notes/designs/README.md` 索引加在最新行之后）。
 2. **真实 uv 测试的离线 / 跳过口径：接受环境原因 skip**。集成测试优先 `--offline`；本机 uv 0.11.3 + CPython 3.13.12 应实测跑通；仅 uv 缺失、解释器或本机缓存不足等环境原因确实无法运行时 skip 并报告 skipped 数与每项原因，**不得把 skip 写成通过**；不联网安装。若本机离线可用性需确认，先以无副作用只读/临时探测验证，再决定是否 skip。
 3. **Spec 入库与索引：同意**。本 Spec 与实现同次提交；`notes/designs/README.md` 索引按最新 master 位置新增一行，状态 `已定稿`，备注记录 R1–R8、实际实现/验收结果由实现与 QA 后补。
 
-## 18 实施记录（DevOps 2026-12-29）
+## 18 实施记录（v1.0.0，DevOps 2026-12-29）
 
 - 已安全同步到 `b77d751`，按 §6–§13 落盘新技能、离线脚本、17 个测试、README / CONTRIBUTING / install-toolchain references / test_verify / evals / 索引；未 commit、未 push。
 - 实测结果（实现后）：`tests/test_uv_workspace_init.py` → Ran 17 tests, OK（skipped=0；4 个真实 uv 集成测试用临时目录 + `--offline` 实际通过）；`tests/test_verify.py --force` → Ran 108 tests, OK（skipped=2 慢测，环境跳过 0）；`scripts/validate.py --strict` → 9 技能 0 error 0 warning；change-linter L2 + S → `执行: ruff ✓ | ruff ✓ | complexity ✓ | ty ✓ | bandit ✓`、`verify: 全部通过 (L2 + S)`；`git diff --check` 与新增未跟踪文件字节检查通过（最终复跑结果见交付 / CHANGELOG）。真实 uv 生成物只留在测试 temp 并已清理；工作区缓存已清理。
 - 未验证项保持 §15：联网解析 / 远端下载、macOS / Linux、CPython 3.11 / 3.12、更高 uv / `uv_build`、`uv publish` / 下游干净环境联合安装、sdist / 可复现签名；evals 未执行（只补静态条目）。
 - QA 终验（独立复核，2026-12-29）：**PASS，0 Blocker / 0 Major / 0 Minor（0 finding）**；关键实测：`tests/test_uv_workspace_init.py` 17 tests OK（skipped=0）、`tests/test_verify.py --force` 108 tests OK（skipped=2 慢测）、`scripts/validate.py --strict` 9 技能 0 error 0 warning、change-linter L2 + S 全通。QA 独立抽查真实 uv 临时环境的 wheel 内容 / 环境闭包通过；未验证范围见 §15 与本机 QA 终验记录（临时路径，不入库）。
+
+v1.1.0 追加修订（R9/R10）在本提交 `354bac2` 之上进行，不改写 v1.0.0 历史；实现 / 自测与待审状态见 §19。
+
+## 19 v1.1.0 追加修订（Leader 2026-12-29，R9/R10）
+
+### 19.1 为什么、现状与应然
+
+- **为什么**：用户对已提交的 #4 明确追加两项要求（Leader 转为 R9/R10）：① `uv-workspace-init` 必须**仅手动**；② 生成项目内一份能自解释、非空指针的 CBSD / uv workspace 规范文档，供不装技能的人 / AI 接手，并让 README 与 AGENTS 指向它。
+- **现状（基线）**：worktree `C:\ld\github\coding-skills-wt-4`，分支 `feat/task-4-uv-workspace-init`，HEAD `354bac2`（v1.0.0 已提交，既有 17 files / +1709 −18）；v1.0.0 技能可自动触发、生成 15 文件、version 1.0.0、install-toolchain 1.8.1、evals 1.0.0；`stash@{0}: task-4-wip` 保留不 drop；主工作区未触碰。
+- **应然**：在本 worktree 的 `354bac2` 之上增量修订，不改写历史、不 merge / rebase、不 push、不动主工作区；版本 1.0.0 → **1.1.0**，完成实现与自测后先交 Leader 审核 → QA 终验 PASS，之后才由 DevOps 按 `[[ccccc]]` 追加提交（不 push）。
+
+### 19.2 范围（做 / 不做）
+
+**做（R9 仅手动 + 版本）**
+
+- `skills/uv-workspace-init/SKILL.md`：frontmatter `disable-model-invocation: true`、version `1.1.0`；description / 正文明确 manual-only，只有用户显式 `/uv-workspace-init` 才加载 / 执行；自然语言初始化请求不自动触发，可建议改用 slash；保留确认与 `--dry-run` 兜底和 references 指针。
+- 全仓同步仅手动：`README.md` 技能表行调用方式 / 用途；`skills/install-toolchain/references/skills.md` 第 8 步新条目；`skills/install-toolchain/SKILL.md` 1.8.1 → **1.8.2**；`evals/cases.md` 基线表、小节标题、4 个用例标题 / 正文 / 依据改 `1.1.0 · 仅手动`（P 显式 slash；N 自然语言 CBSD 请求不带 slash 不自动加载，可建议 slash；B/F 显式 slash 且保留边界 / 停手）；`evals/README.md` 副作用边界条目标注仅手动 / 一次性临时目录；总数仍 36、9 技能。
+
+**做（R10 项目内规范与文件数）**
+
+- 生成文件 **15 → 17**：新增 `AGENTS.md` 与 `docs/uv-workspace-cbsd.md`；`scaffold.py` 新增 `AGENTS`、`CBSD_DOCS` 模板并加入 `build_plan`；仍仅标准库，无 subprocess / 网络 / uv / git 调用，不生成 `uv.lock`，其余既有生成行为不变。
+- 生成 README 顶部显眼处链接 [`docs/uv-workspace-cbsd.md`](docs/uv-workspace-cbsd.md) 并提及 [`AGENTS.md`](AGENTS.md)，保留正确验证 / 交付口径且与 docs 一致。
+- `AGENTS.md`：给 AI / 协作者的简短入口——开始修改前先读 `docs/uv-workspace-cbsd.md` 与 `README.md`，按需读受影响构件公共接口与代码；按构件缩小范围、不越权改根 / 根级 source、依赖只在消费方显式声明且只列实际组件、无环且组件不依赖 projects、各包自持第三方依赖、入口只在 project src、改后验证受影响 project、普通 `uv sync` 非隔离证据、不依赖技能安装。
+- `docs/uv-workspace-cbsd.md`：中文、可独立阅读的项目内规范单一真源；内容涵盖 CBSD 构件 / 交付边界、目录命名与 `src` 布局、根仅 workspace members 且无根级 sources、消费方显式 `[tool.uv.sources] ... = { workspace = true }` 只列实际组件、组件间依赖无环且不依赖 projects、各包自持第三方依赖、入口 / 适配只在 project src、共享根 `uv.lock`、统一 `uv_build` 无自定义构建钩子、固定 starter 拓扑（project-a=a+b、project-b=a+c、component-c 不属于 project-a）、如何新增构件 / 项目、正确验证（`uv sync --package` + `uv tree --package` + `--no-sync` 正反 import 与入口、普通 `uv sync` 安装全部 5 成员的陷阱）、分成员 wheel / 交付集合非闭包、AI / 协作者先读 docs 与按构件协作规范；命令与示例按当前实现及实测口径。
+- `TEST.md` 新增第 8 条 `8. 本地规范文档与可接手性`（编号连续），前 7 条同步 17 文件 / 仅手动 / 本地 docs；3 篇 references 同步 15 → 17，并写清初始化后项目内规范以 docs 为单一真源、无需安装技能即可接手。
+- `tests/test_uv_workspace_init.py`：`expected_files` 加 `AGENTS.md` 与 `docs/uv-workspace-cbsd.md`，精确 17 文件；dry-run / 文件数断言 15 → 17；新增自解释测试覆盖 docs 关键条款 / README 链接 / AGENTS 先读与边界；生成物继续无旧方向禁用词、无旧钩子；真实 uv 集成与 9 技能防漂移继续通过，并加 frontmatter / README / install 仅手动断言。
+- `notes/designs/README.md` 行备注更新 v1.1.0（仅手动 + 项目内 docs/AGENTS）；`CHANGELOG.md` 在未发布顶部新增 v1.1.0 `feat:` 条目，保留 v1.0.0 旧条目；本 Spec 增补 §19。
+
+**不做**
+
+- 不改 `tests/test_verify.py`（仍守 9 技能计数 / 错误注入）；不改 `scripts/validate.py`、其它技能 / TEMPLATE / CI / 阈值 / 依赖；不生成根 `uv.lock` / `.venv` / `dist`；不执行 `uv sync` / `uv build` / 联网安装；不运行真实模型 evals、不声称已运行；不改写 `354bac2`、不 merge / rebase / commit / push、不动主工作区、不 drop stash、不 add / commit QA 临时记录。
+
+### 19.3 被取代的旧条款与当前口径
+
+- §6.1 / §6.2：自动触发、version 1.0.0、无 `disable-model-invocation` → **仅手动、version 1.1.0、`disable-model-invocation: true`、仅显式 `/uv-workspace-init`**；流程先 `--help` 再 `--dry-run` 仍保留；收尾报告 17 文件 + README / AGENTS / docs。
+- §6.3 / §6.5：TEST 7 条 → **8 条**；15 文件 → **17 文件**（新增 `AGENTS.md`、`docs/uv-workspace-cbsd.md`）；README 增 docs / AGENTS 链接与口径；新增 AGENTS / docs 内容契约。
+- §7：预计 17 个测试方法 → **实际 18 个**（13 单测 + 4 真实 uv 集成 + 1 仓库防漂移）；测试名 `test_generates_exact_17_file_tree_without_lockfile`；新增 `test_generated_docs_agents_and_readme_are_self_explanatory`；防漂移加仅手动断言。
+- §8：README uv-workspace-init 行 → `仅手动`；install-toolchain references → `仅手动`；install-toolchain 主文件在 1.8.1 基础上 → **1.8.2**；evals → 1.1.0 / 仅手动 / 4 例改显式 slash 等；`tests/test_verify.py` 不再改（v1.0.0 已适配 9）。
+- §9 / §10 / §11 / §13：行为变化、判据映射（新增 R9 / R10，R1–R8 标为 v1.0.0 历史）、输入输出与门禁同步为当前仅手动 / 17 文件 / 18 tests / 两 `.py` change-linter。
+
+### 19.4 输入、输出、判定、失败模式、回滚、依赖与顺序
+
+- **输入**：用户追加要求（Leader 转 R9/R10）、`354bac2` 已审 v1.0.0、当前实现与实测命令、uv 0.11.3 / CPython 3.13.12 离线缓存。
+- **输出**：§19.5 白名单 15 个已跟踪文件修改（无新增 / 删除文件）；生成 target 下 17 文件；docs / AGENTS / README 可独立接手；门禁与字节检查输出、CHANGELOG、本 §19。
+- **判定**：R9 / R10 映射见 §10 末尾；`tests/test_uv_workspace_init.py` 18 tests 全过（真实 uv 集成不 skip）、`test_verify.py --force` 108 OK skipped=2 慢测、`validate.py --strict` 9 技能 0 error 0 warning 且 uv-workspace-init = 仅手动、change-linter L2 + S 全绿、`git diff --check` 与改动文件字节检查通过、工作区仅白名单且 HEAD 仍 `354bac2`；由 Leader 审 → QA 终验，DevOps 不自评。
+- **失败模式**：frontmatter / 文案残留自动触发正向表述 → 防漂移断言与 grep 检查；17 数字 / docs 模板漂移 → 单测精确集合 + 文本断言 + 真实 uv 集成；docs 与 README 口径分叉 → 两处同步写并由测试核对关键条款；旧方向禁用词 / 自定义钩子回流 → 生成物全文件扫描 + 配置断言；docs 过长或模板行超 120 字符 → 预算表与 ruff / change-linter；旧预算（scaffold ≤420、tests ≤560、总 ≤1,700）被突破 → 按 §19.5 调整并记录实际，不修改门禁阈值。
+- **回滚**：增量均为已跟踪文件修改，无数据迁移、无外部状态；需回滚时（取得授权后）按白名单路径 `git restore` 回 `354bac2`，不 rewrite / reset / force；`stash@{0}` 保留不 drop；测试临时生成物由 temp 清理；本轮不 commit / push。
+- **依赖与顺序**：文档契约 → 测试与脚本修改 → 真实 uv 集成 / 回归 → 仓库文档与 evals / install 清单同步 → Spec / 索引 / CHANGELOG → 最终门禁 → Leader 审核 → QA 终验 → PASS 后 ccccc 提交（不 push）；故 19.4 节以当前已落盘输出与待审状态记录。
+- **待决**：无设计待决；v1.1.0 待 Leader 审核并送 QA 终验（PASS 后才提交）；§15 未验证项（联网解析 / 非 Windows / 其它 Python / 更高 uv / publish / sdist / evals 未执行）仍适用，docs 在真实外部模型与已安装分发中的可读性未执行真实模型评测。
+
+### 19.5 v1.1.0 增量白名单、预算与实测
+
+全部修改 v1.0.0 已跟踪文件，无新增 / 删除文件；上限为 v1.1.0 调整后的预算，实测为落盘行数（换行数）：
+
+| 文件 | v1.1.0 上限 | 实测 |
+| --- | --- | --- |
+| `notes/designs/2026-12-29-uv-workspace-init.md` | ≤650 行（不计实现行预算） | 636 行 |
+| `skills/uv-workspace-init/SKILL.md` | ≤180 行、≤12,000 bytes | 83 行 / 9,356 bytes |
+| `skills/uv-workspace-init/references/workspace-concepts.md` | ≤100 行 | 59 行 |
+| `skills/uv-workspace-init/references/verification.md` | ≤120 行 | 59 行 |
+| `skills/uv-workspace-init/references/boundaries.md` | ≤80 行 | 26 行 |
+| `skills/uv-workspace-init/scripts/scaffold.py` | ≤500 行 | 474 行 |
+| `skills/uv-workspace-init/TEST.md` | ≤60 行 | 35 行 |
+| `tests/test_uv_workspace_init.py` | ≤650 行 | 638 行 |
+| `README.md` / `evals/README.md` / `evals/cases.md` | 白名单内必要同步（不新增文件） | 以最终 diff 为准 |
+| `skills/install-toolchain/references/skills.md` / `skills/install-toolchain/SKILL.md` | 白名单内必要同步（不新增文件） | 以最终 diff 为准 |
+| `notes/designs/README.md` / `CHANGELOG.md` | 白名单内必要同步（不新增文件） | 以最终 diff 为准 |
+
+预算汇总：references 合计 ≤300 行；SKILL+references+TEST+scaffold 合计 ≤900 行；新测试 ≤650 行；**非 Spec 增量总插入 ≤500 行**；Spec ≤650 行（不含实现预算）；不沿用 v1.0.0 的 ≤1,700 行总门槛。超过则先停下报告，不删 / 弱化测试或改阈值。
+
+**实测结果**：
+
+- `tests/test_uv_workspace_init.py` → `Ran 18 tests, OK`（skipped=0；13 单测 + 4 真实 uv 集成全部实际通过 + 1 仓库防漂移）。
+- `tests/test_verify.py --force` → `Ran 108 tests, OK (skipped=2)`（慢测 2，环境跳过 0；该文件未改）。
+- `scripts/validate.py --strict` → 9 个技能，0 error，0 warning，`verify: 通过`；清单显示 `uv-workspace-init` 为 `仅手动`。
+- change-linter → `后置校验 L2 + S`；`执行: ruff ✓ | ruff ✓ | complexity ✓ | ty ✓ | bandit ✓`；`verify: 全部通过 (L2 + S)`。
+- `git diff --check` 无输出（exit 0）；15 个改动文件字节检查 0 问题（UTF-8 无 BOM、LF、末尾换行、无尾随空白、无冲突标记）；`git status` 仅 15 文件白名单，无 staged / commit / push、无缓存 / `.venv` / `uv.lock` / `dist`；HEAD 仍 `354bac2`，`stash@{0}` 保留，主工作区未动。
+- QA v1.1.0 终验（独立复核，2026-12-29）：**PASS，0 Blocker / 0 Major / 0 Minor（0 finding）**；关键实测：`tests/test_uv_workspace_init.py` 18 tests OK（skipped=0）、`tests/test_verify.py --force` 108 tests OK（skipped=2 慢测）、`scripts/validate.py --strict` 9 技能 0 error 0 warning、change-linter L2 + S 全绿。QA 独立真实 uv 临时抽查 17 文件 / docs / AGENTS / README、sync / tree / import / 入口、普通 sync 反例、wheel 与 METADATA 均通过；未验证范围见 QA 终验记录（临时路径，不入库）。

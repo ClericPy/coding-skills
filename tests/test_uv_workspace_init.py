@@ -28,7 +28,13 @@ UV = UV_PATH or "uv"
 
 
 def expected_files():
-    files = {".gitignore", "README.md", "pyproject.toml"}
+    files = {
+        ".gitignore",
+        "AGENTS.md",
+        "README.md",
+        "docs/uv-workspace-cbsd.md",
+        "pyproject.toml",
+    }
     for name in COMPONENTS:
         package = name.replace("-", "_")
         files.update(
@@ -155,7 +161,7 @@ class ScaffoldUnitTests(_TempCase):
             else:
                 self.assertEqual(list(empty.iterdir()), [])
 
-    def test_generates_exact_15_file_tree_without_lockfile(self):
+    def test_generates_exact_17_file_tree_without_lockfile(self):
         target = self.generate()
         actual = {
             path.relative_to(target).as_posix()
@@ -163,7 +169,7 @@ class ScaffoldUnitTests(_TempCase):
             if path.is_file()
         }
         self.assertEqual(actual, expected_files())
-        self.assertEqual(len(actual), 15)
+        self.assertEqual(len(actual), 17)
         self.assertFalse((target / "uv.lock").exists())
         self.assertEqual(list(self.tmp.iterdir()), [target])
 
@@ -301,8 +307,79 @@ class ScaffoldUnitTests(_TempCase):
             "会安装全部 5 个成员",
             "不构建 / 不交付 component-c",
             "只含",
+            "项目内规范单一真源",
+            "[`docs/uv-workspace-cbsd.md`](docs/uv-workspace-cbsd.md)",
+            "[`AGENTS.md`](AGENTS.md)",
         ):
             self.assertIn(text_part, readme)
+
+    def test_generated_docs_agents_and_readme_are_self_explanatory(self):
+        target = self.generate()
+        docs = (target / "docs" / "uv-workspace-cbsd.md").read_text(encoding="utf-8")
+        agents = (target / "AGENTS.md").read_text(encoding="utf-8")
+        readme = (target / "README.md").read_text(encoding="utf-8")
+        self.assertIn("不需要安装外部技能", docs)
+        for text_part in (
+            "CBSD（基于构件的软件开发）",
+            "component（构件）",
+            "project（交付组合）",
+            "components/<name>/",
+            "projects/<name>/",
+            "[tool.uv.workspace]",
+            'members = ["components/*", "projects/*"]',
+            "根级 `[tool.uv.sources]`",
+            "component-x = { workspace = true }",
+            "只列本包实际使用的组件",
+            "必须无环",
+            "不得依赖 projects",
+            "第三方依赖由各包自持",
+            "入口与 `__main__.py` 只在 project 的 `src` 中",
+            'build-backend = "uv_build"',
+            "共享一个 `.venv` 与根 `uv.lock`",
+            "`project-a` 依赖 `component-a`、`component-b`",
+            "`project-b` 依赖 `component-a`、`component-c`",
+            "`component-c` 属于 project-b，不属于 project-a",
+            "新增 component",
+            "新增 project",
+            "uv sync --package project-a",
+            "uv tree --package project-a",
+            "uv run --package project-a --no-sync python -c",
+            "import component_c",
+            "uv sync --package project-b",
+            "uv tree --package project-b",
+            "uv run --package project-b --no-sync python -c",
+            "import component_b",
+            "会安装全部 5 个成员",
+            "不能把它当作 project-a 的隔离证据",
+            "uv build --package project-a",
+            "三个独立 wheel",
+            "不构建 / 不交付 component-c",
+            "不是单个 project wheel 的自包含闭包",
+            "不把 source 全量化",
+            "开始修改前先读本文件",
+            "不依赖安装任何技能",
+        ):
+            self.assertIn(text_part, docs)
+        for text_part in (
+            "开始前必读",
+            "修改任何文件前，先阅读 `docs/uv-workspace-cbsd.md`",
+            "`README.md`",
+            "按需阅读受影响 component 的公共接口与代码",
+            "不依赖安装任何技能",
+            "不添加根级 `[tool.uv.sources]`",
+            "只列本包实际使用的组件",
+            "普通 `uv sync` 不能作为隔离证据",
+        ):
+            self.assertIn(text_part, agents)
+        for text_part in (
+            "项目内规范单一真源",
+            "[`docs/uv-workspace-cbsd.md`](docs/uv-workspace-cbsd.md)",
+            "[`AGENTS.md`](AGENTS.md)",
+            "开始修改前先读规范文档与本文件",
+        ):
+            self.assertIn(text_part, readme)
+        for text in (docs, agents, readme):
+            self.assertNotIn(LEGACY_TERM, text.casefold())
 
     def test_invalid_target_and_args_are_rejected_without_writes(self):
         file_target = self.tmp / "existing-file"
@@ -534,11 +611,27 @@ class RepoGuardTests(unittest.TestCase):
         self.assertIn("除本仓库 9 个技能外", readme)
         self.assertIn(f"其余 {len(skills) - len(LINTER_DEPENDENT)} 个技能", readme)
         self.assertIn("./skills/uv-workspace-init/SKILL.md", readme)
+        readme_rows = [
+            line for line in readme.splitlines() if "uv-workspace-init/SKILL.md" in line
+        ]
+        self.assertEqual(len(readme_rows), 1)
+        self.assertIn("仅手动", readme_rows[0])
+        self.assertNotIn("可自动触发", readme_rows[0])
+        skill = (ROOT / "skills" / "uv-workspace-init" / "SKILL.md").read_text(
+            encoding="utf-8"
+        )
+        self.assertIn("disable-model-invocation: true", skill)
+        self.assertIn('version: "1.1.0"', skill)
+        self.assertIn("/uv-workspace-init", skill)
+        self.assertIn("Manual-only", skill)
+        self.assertIn("**仅手动**", skill)
         ref = SKILLS_REF.read_text(encoding="utf-8")
         rows = [line for line in ref.splitlines() if "含 9 个技能" in line]
         self.assertEqual(len(rows), 1)
         for name in skills:
             self.assertIn(f"`{name}`", rows[0])
+        self.assertIn("`uv-workspace-init`（初始化 CBSD", rows[0])
+        self.assertIn("仅手动）", rows[0])
 
 
 if __name__ == "__main__":

@@ -12,6 +12,9 @@
 
 ```text
 <target>/
+├── AGENTS.md                      # AI 入口：先读 docs 与 README
+├── README.md                      # 显眼链接 docs；完整口径
+├── docs/uv-workspace-cbsd.md      # 项目内 CBSD 规范单一真源
 ├── pyproject.toml                 # 仅 [tool.uv.workspace]
 ├── components/component-x/
 │   ├── pyproject.toml             # name = "component-x"
@@ -23,6 +26,7 @@
 
 - 目录名必须与成员 `[project].name` 完全一致；`src` 下导入包名把连字符换成下划线。
 - 每个成员自带 `pyproject.toml`；版本起步 `0.1.0`，`requires-python = ">=3.11"`。
+- 生成后的项目不依赖本技能安装：规范全文在项目内 `docs/uv-workspace-cbsd.md`（单一真源），`AGENTS.md` 要求修改前先读 docs 与 README，README 显眼链接 docs；新 AI / 协作者直接从仓库接手。
 - 根 `pyproject.toml` 是虚拟根，仅声明：
 
 ```toml
@@ -52,4 +56,4 @@ members = ["components/*", "projects/*"]
 - 新增构件：创建 `components/<name>/pyproject.toml` + `src/<package>/__init__.py`，写明自己的依赖与 sources；需要它的 project 在自己的 `dependencies` / `sources` 显式加入。不要改根配置去罗列全部构件 source。
 - 新增项目：创建 `projects/<name>/pyproject.toml` + `src/<package>/`，只声明实际使用的构件与自己的依赖；入口留在该项目 `src`。
 - uv workspace 共享一个 `.venv` 与根锁；`uv sync --package <p>` 可选择安装哪些成员，但 Python 不提供语言级依赖隔离：不能从运行时强制某包不 import 另一个已安装成员的依赖。正确验证见 `verification.md`；官方文档：<https://docs.astral.sh/uv/concepts/projects/workspaces/>。
-- 本技能只初始化和说明规则；`uv sync` / `uv build` / 发布 / 部署由用户自行决定，不默认执行。
+- 本技能只初始化和说明规则；`uv sync` / `uv build` / 发布 / 部署由用户自行决定，不默认执行；完整可独立阅读的规范见生成项目内 `docs/uv-workspace-cbsd.md`（单一真源）。
